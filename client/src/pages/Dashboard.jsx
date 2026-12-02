@@ -7,7 +7,8 @@ import JobSpecsTab from '../components/dashboard/JobSpecsTab';
 import CandidatesTab from '../components/dashboard/CandidatesTab';
 import WorkflowsTab from '../components/dashboard/WorkflowsTab';
 import AnalyticsTab from '../components/dashboard/AnalyticsTab';
-import KnowledgeBaseTab from '../components/dashboard/KnowledgeBaseTab';
+import RagSearchTab from '../components/dashboard/RagSearchTab';
+import PolicyIndexingTab from '../components/dashboard/PolicyIndexingTab';
 import CandidateCopilotTab from '../components/dashboard/CandidateCopilotTab';
 import { useRealtimeWorkflow } from '../hooks/useRealtimeWorkflow';
 import { Button } from '../components/ui/Button';
@@ -46,7 +47,8 @@ import {
   ArrowRight,
   CheckCircle2,
   ExternalLink,
-  UserCheck
+  UserCheck,
+  BookOpen
 } from 'lucide-react';
 
 const NAV_ITEMS = [
@@ -55,7 +57,8 @@ const NAV_ITEMS = [
   { id: 'candidates', label: 'Candidates', icon: Users },
   { id: 'workflows', label: 'AI Workflows', icon: GitFork },
   { id: 'copilot', label: 'Interview Copilot', icon: UserCheck },
-  { id: 'knowledge', label: 'Knowledge Base', icon: BrainCircuit },
+  { id: 'rag', label: 'RAG Vector Search', icon: BrainCircuit },
+  { id: 'policies', label: 'Policy Indexing', icon: BookOpen },
   { id: 'analytics', label: 'Analytics', icon: BarChart3 },
 ];
 
@@ -67,7 +70,9 @@ const Dashboard = () => {
     if (pathname.includes('/dashboard/candidates')) return 'candidates';
     if (pathname.includes('/dashboard/workflows')) return 'workflows';
     if (pathname.includes('/dashboard/copilot')) return 'copilot';
-    if (pathname.includes('/dashboard/knowledge')) return 'knowledge';
+    if (pathname.includes('/dashboard/rag')) return 'rag';
+    if (pathname.includes('/dashboard/policies')) return 'policies';
+    if (pathname.includes('/dashboard/knowledge')) return 'policies';
     if (pathname.includes('/dashboard/analytics')) return 'analytics';
     if (pathname.includes('/dashboard/jobs/create')) return 'jobs';
     if (pathname.includes('/dashboard/jobs')) return 'jobs';
@@ -165,7 +170,8 @@ const Dashboard = () => {
       candidates: '/dashboard/candidates',
       workflows: '/dashboard/workflows',
       copilot: '/dashboard/copilot',
-      knowledge: '/dashboard/knowledge',
+      rag: '/dashboard/rag',
+      policies: '/dashboard/policies',
       analytics: '/dashboard/analytics'
     };
     if (targetJobId !== undefined) {
@@ -487,8 +493,8 @@ const Dashboard = () => {
         isExpanded ? "gap-3 px-2 justify-between" : "justify-center px-0"
       )}>
         <Link to="/" className="flex items-center gap-3 min-w-0 group cursor-pointer focus:outline-none">
-          <div 
-            title="AgentHire AI - Return to Home" 
+          <div
+            title="AgentHire AI - Return to Home"
             className="w-10 h-10 shrink-0 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shadow-sm group-hover:scale-105 group-hover:shadow-md transition-all duration-200"
           >
             <Sparkles className="w-5 h-5" />
@@ -524,8 +530,8 @@ const Dashboard = () => {
           title="New Job Spec"
           className={cn(
             "transition-all duration-300 overflow-hidden",
-            isExpanded 
-              ? "w-full justify-center px-4" 
+            isExpanded
+              ? "w-full justify-center px-4"
               : "w-10 h-10 p-0 mx-auto rounded-xl flex items-center justify-center"
           )}
         >
@@ -550,8 +556,8 @@ const Dashboard = () => {
               title={item.label}
               className={cn(
                 'flex items-center rounded-lg text-xs font-medium transition-all text-left group duration-150',
-                isExpanded 
-                  ? 'w-full gap-3 px-3 py-2' 
+                isExpanded
+                  ? 'w-full gap-3 px-3 py-2'
                   : 'w-10 h-10 mx-auto justify-center p-0',
                 isActive
                   ? 'bg-secondary text-primary font-semibold shadow-xs'
@@ -576,8 +582,8 @@ const Dashboard = () => {
           title="Support"
           className={cn(
             'flex items-center rounded-lg text-xs font-medium text-left transition-all group',
-            isExpanded 
-              ? 'w-full gap-3 px-3 py-2' 
+            isExpanded
+              ? 'w-full gap-3 px-3 py-2'
               : 'w-10 h-10 mx-auto justify-center p-0',
             activeTab === 'support'
               ? 'bg-secondary text-primary font-semibold'
@@ -598,8 +604,8 @@ const Dashboard = () => {
           title="Settings"
           className={cn(
             'flex items-center rounded-lg text-xs font-medium text-left transition-all group',
-            isExpanded 
-              ? 'w-full gap-3 px-3 py-2' 
+            isExpanded
+              ? 'w-full gap-3 px-3 py-2'
               : 'w-10 h-10 mx-auto justify-center p-0',
             activeTab === 'settings'
               ? 'bg-secondary text-primary font-semibold'
@@ -620,8 +626,8 @@ const Dashboard = () => {
           title="Log Out"
           className={cn(
             'flex items-center rounded-lg text-xs font-medium text-destructive hover:bg-destructive/10 transition-all text-left group',
-            isExpanded 
-              ? 'w-full gap-3 px-3 py-2' 
+            isExpanded
+              ? 'w-full gap-3 px-3 py-2'
               : 'w-10 h-10 mx-auto justify-center p-0'
           )}
         >
@@ -642,8 +648,8 @@ const Dashboard = () => {
             title={`${user?.name || 'Recruiter'} (${user?.email || 'Talent Acquisition'})`}
             className={cn(
               "flex items-center rounded-lg transition-all text-left group hover:bg-accent",
-              isExpanded 
-                ? "w-full gap-2.5 p-2 bg-secondary/50 border border-border/60" 
+              isExpanded
+                ? "w-full gap-2.5 p-2 bg-secondary/50 border border-border/60"
                 : "w-10 h-10 mx-auto justify-center p-0"
             )}
           >
@@ -705,11 +711,11 @@ const Dashboard = () => {
         {renderSidebarContent()}
       </aside>
 
-      <main 
+      <main
         className={cn(
           "flex-1 flex flex-col min-h-screen w-full transition-all duration-300 ease-in-out",
-          isExpanded 
-            ? "lg:pl-64" 
+          isExpanded
+            ? "lg:pl-64"
             : "lg:pl-[72px]"
         )}
       >
@@ -767,7 +773,7 @@ const Dashboard = () => {
 
           <div className="flex items-center gap-2 sm:gap-3">
             {/* Realtime WebSocket Live Pulse Indicator */}
-            <div 
+            <div
               title={wsConnected ? "WebSocket Connected: Live agent telemetry enabled" : "WebSocket Disconnected: Attempting reconnect"}
               className="flex items-center gap-1.5 bg-secondary/60 border border-border px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-muted-foreground"
             >
@@ -896,8 +902,16 @@ const Dashboard = () => {
                 />
               )}
 
-              {activeTab === 'knowledge' && (
-                <KnowledgeBaseTab
+              {activeTab === 'rag' && (
+                <RagSearchTab
+                  jobs={jobs}
+                  selectedJobId={selectedJobId}
+                  setSelectedJobId={setSelectedJobId}
+                />
+              )}
+
+              {activeTab === 'policies' && (
+                <PolicyIndexingTab
                   jobs={jobs}
                   selectedJobId={selectedJobId}
                   setSelectedJobId={setSelectedJobId}

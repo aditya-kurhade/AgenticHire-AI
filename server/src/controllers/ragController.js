@@ -1,6 +1,7 @@
 const { RAGService, Retriever, Indexer } = require('../rag/ragService');
 const Candidate = require('../models/Candidate');
 const Policy = require('../models/Policy');
+const { callOpenRouter } = require('../utils/llmClient');
 
 /**
  * @desc    Get all indexed hiring policies
@@ -198,7 +199,15 @@ const reindexPolicyController = async (req, res) => {
  */
 const searchRagController = async (req, res) => {
   try {
-    const { collection = 'policies', query, topK = 5, minSimilarity = 0.65, jobId } = req.body;
+    const {
+      collection = 'policies',
+      query,
+      topK = 5,
+      minSimilarity = 0.45,
+      jobId,
+      generateAnswer = true,
+      analysisStyle = 'comprehensive'
+    } = req.body;
 
     if (!query) {
       return res.status(400).json({ success: false, error: 'Query text is required' });
@@ -238,7 +247,7 @@ const searchRagController = async (req, res) => {
             jobId: candidate.job_id ? candidate.job_id.toString() : '',
             candidateName: candidate.name,
             email: candidate.email
-          }).catch(() => {});
+          }).catch(() => { });
         }
       }
     }
@@ -288,10 +297,72 @@ const searchRagController = async (req, res) => {
       }
     }
 
+    // Step 2: Augmentation & LLM Generation Phase (OpenRouter API)
+    let generation = null;
+    if (generateAnswer && query.trim()) {
+      const genStart = Date.now();
+      try {
+        const domainLabel = collection === 'resumes' ? 'Candidate Resumes & Engineering Profiles' : 'Organizational Hiring Policies & Rubrics';
+        const formattedContext = results.length > 0
+          ? RAGService.formatContextForPrompt(results, `RETRIEVED ${domainLabel.toUpperCase()}`)
+          : 'No semantic vector chunks matched the minimum similarity threshold in the vector database.';
+
+        const systemPrompt = `You are the Senior AI Hiring Architect and RAG Intelligence Analyst for AgenticHire-AI.
+Your role is to perform Retrieval-Augmented Generation (RAG) by answering the recruiter's prompt grounded strictly in the provided retrieved context.
+
+Guidelines:
+1. Grounding & Citations: Base your synthesis entirely on the provided CONTEXT ITEMS. Explicitly cite sources inline using format [Item 1], [Item 2], etc.
+2. Structure:
+   - **Executive Synthesis**: A clear, direct answer to the query (2-3 punchy sentences).
+   - **Key Grounded Findings**: Bullet points detailing specific competencies, policy mandates, or qualifications found in the context with citations.
+   - **Strategic Guidance / Recommended Actions**: Actionable next steps for the recruiter (e.g. key interview questions to ask, areas needing further verification, or alignment with rubric standards).
+3. Faithfulness: If the context is partial or does not contain sufficient details to answer certain aspects of the query, explicitly state what is missing. Never hallucinate or assume unverified information.
+4. Tone: Highly professional, objective, recruiter-focused, crisp.`;
+
+        const userPrompt = `### RECRUITER QUERY ###
+"${query.trim()}"
+
+### TARGET COLLECTION ###
+${domainLabel} (${results.length} vector chunks retrieved via cosine similarity)
+
+### ANALYSIS PREFERENCE ###
+${analysisStyle === 'interview_questions' ? 'Focus heavily on probing interview questions and verification angles based on the retrieved context.' : analysisStyle === 'gap_analysis' ? 'Focus on technical qualification gaps and compliance risks relative to the query.' : 'Comprehensive executive summary, grounded findings with citations, and recruiter recommendations.'}
+
+${formattedContext}
+
+Please deliver your grounded analysis:`;
+
+        const answer = await callOpenRouter(systemPrompt, userPrompt, {
+          temperature: 0.2,
+          max_tokens: 1200
+        });
+
+        const genDuration = Date.now() - genStart;
+        generation = {
+          answer,
+          model: process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct',
+          provider: 'OpenRouter Cloud',
+          latencyMs: genDuration,
+          retrievalCount: results.length,
+          grounded: results.length > 0
+        };
+      } catch (genError) {
+        console.error('⚠️ [RAG Generation Error via OpenRouter]:', genError.message);
+        generation = {
+          answer: null,
+          error: genError.message || 'OpenRouter LLM generation was temporarily unavailable.',
+          model: process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct',
+          provider: 'OpenRouter Cloud',
+          grounded: false
+        };
+      }
+    }
+
     return res.status(200).json({
       success: true,
       count: results.length,
-      data: results
+      data: results,
+      generation
     });
   } catch (error) {
     console.error('searchRagController error:', error);

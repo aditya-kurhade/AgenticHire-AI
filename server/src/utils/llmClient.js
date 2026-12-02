@@ -92,13 +92,14 @@ async function callOllama(systemPrompt, userPrompt, jsonMode = false) {
   return output;
 }
 
-async function callOpenRouter(systemPrompt, userPrompt) {
+async function callOpenRouter(systemPrompt, userPrompt, options = {}) {
   const openrouterKey = process.env.OPENROUTER_API_KEY;
   if (!openrouterKey || openrouterKey.trim() === '' || openrouterKey.includes('your_')) {
     throw new Error('OPENROUTER_API_KEY is not configured in server/.env');
   }
 
-  const model = 'meta-llama/llama-3.3-70b-instruct';
+  const model = options.model || process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct';
+  const temperature = options.temperature !== undefined ? options.temperature : 0.2;
   const startTime = Date.now();
   console.log(`🤖 [OpenRouter Cloud] Dispatching prompt to (${model})...`);
 
@@ -116,7 +117,8 @@ async function callOpenRouter(systemPrompt, userPrompt) {
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userPrompt }
       ],
-      temperature: 0.1
+      temperature: temperature,
+      max_tokens: options.max_tokens || 1500
     })
   });
 

@@ -1,21 +1,15 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { PageHeader } from '../ui/PageHeader';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { Select } from '../ui/Select';
 import { EmptyState } from '../ui/EmptyState';
-import { StatCard } from '../ui/StatCard';
 import api from '../../lib/api';
 import {
-  BrainCircuit,
-  Search,
+  BookOpen,
   PlusCircle,
-  Layers,
-  Ruler,
-  Sliders,
-  Filter,
+  Search,
   UploadCloud,
-  FileText,
   CheckCircle2,
   AlertCircle,
   Sparkles,
@@ -25,27 +19,13 @@ import {
   RefreshCw,
   FolderGit2,
   Calendar,
-  BookOpen,
   Edit3,
   X,
   Code2,
   ShieldCheck,
   Compass,
-  FileCode,
-  Zap,
-  Tag,
-  ChevronDown,
-  ChevronUp,
-  Eye,
-  ExternalLink
+  Eye
 } from 'lucide-react';
-
-const SUGGESTED_QUERIES = [
-  'React & TypeScript architecture',
-  'Kubernetes & microservices',
-  'Senior full-stack experience',
-  'Engineering evaluation rubric'
-];
 
 const TEMPLATES = [
   {
@@ -115,18 +95,8 @@ const CATEGORY_CONFIG = {
   }
 };
 
-const KnowledgeBaseTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }) => {
-  const [activeSubTab, setActiveSubTab] = useState('manage'); // 'manage' | 'search' | 'add'
-
-  // Search state
-  const [collection, setCollection] = useState('policies');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [minSimilarity, setMinSimilarity] = useState(0.45);
-  const [topK, setTopK] = useState(5);
-  const [activeJobId, setActiveJobId] = useState(selectedJobId || 'all');
-  const [searchResults, setSearchResults] = useState([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [searchError, setSearchError] = useState('');
+const PolicyIndexingTab = ({ jobs = [] }) => {
+  const [activeSubTab, setActiveSubTab] = useState('manage'); // 'manage' | 'add'
 
   // Add policy state
   const [policyTitle, setPolicyTitle] = useState('');
@@ -147,11 +117,11 @@ const KnowledgeBaseTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }
   const [deletingDocId, setDeletingDocId] = useState(null);
   const [policyFilterCategory, setPolicyFilterCategory] = useState('all');
   const [policySearchTerm, setPolicySearchTerm] = useState('');
-  
+
   // View Details Modal state
   const [viewingPolicy, setViewingPolicy] = useState(null);
 
-  // Edit policy drawer/modal state
+  // Edit policy modal state
   const [editingPolicy, setEditingPolicy] = useState(null);
   const [editTitle, setEditTitle] = useState('');
   const [editCategory, setEditCategory] = useState('engineering');
@@ -159,6 +129,26 @@ const KnowledgeBaseTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }
   const [editText, setEditText] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
   const [editError, setEditError] = useState('');
+
+  const fetchPolicies = async () => {
+    setIsLoadingPolicies(true);
+    setPoliciesError('');
+    try {
+      const res = await api.get('/rag/policies');
+      if (res.data?.success) {
+        setPolicies(res.data.data || []);
+      }
+    } catch (err) {
+      console.error('Failed to fetch policies:', err);
+      setPoliciesError(err.response?.data?.error || 'Failed to load policies.');
+    } finally {
+      setIsLoadingPolicies(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchPolicies();
+  }, []);
 
   const openEditModal = (policy) => {
     setEditingPolicy(policy);
@@ -209,26 +199,6 @@ const KnowledgeBaseTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }
     }
   };
 
-  const fetchPolicies = async () => {
-    setIsLoadingPolicies(true);
-    setPoliciesError('');
-    try {
-      const res = await api.get('/rag/policies');
-      if (res.data?.success) {
-        setPolicies(res.data.data || []);
-      }
-    } catch (err) {
-      console.error('Failed to fetch policies:', err);
-      setPoliciesError(err.response?.data?.error || 'Failed to load policies.');
-    } finally {
-      setIsLoadingPolicies(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchPolicies();
-  }, []);
-
   const handleDeletePolicy = async (documentId, title) => {
     if (!window.confirm(`Are you sure you want to delete "${title}"? This removes the vector embeddings from Qdrant and knowledge base records.`)) {
       return;
@@ -272,46 +242,6 @@ const KnowledgeBaseTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }
     }
   };
 
-  const handleJobChange = (jobId) => {
-    setActiveJobId(jobId);
-    if (setSelectedJobId) {
-      setSelectedJobId(jobId);
-    }
-  };
-
-  const handleSearch = async (e, overrideQuery) => {
-    e?.preventDefault();
-    const q = overrideQuery || searchQuery;
-    if (!q.trim()) return;
-
-    if (overrideQuery) {
-      setSearchQuery(overrideQuery);
-    }
-
-    setIsSearching(true);
-    setSearchError('');
-    try {
-      const payload = {
-        collection,
-        query: q.trim(),
-        topK: Number(topK),
-        minSimilarity: Number(minSimilarity)
-      };
-
-      if (collection === 'resumes' && activeJobId && activeJobId !== 'all') {
-        payload.jobId = activeJobId;
-      }
-
-      const res = await api.post('/rag/search', payload);
-      setSearchResults(res.data.data || []);
-    } catch (err) {
-      console.error('RAG Search Error:', err);
-      setSearchError(err.response?.data?.error || 'Search failed');
-    } finally {
-      setIsSearching(false);
-    }
-  };
-
   const handleAddPolicy = async (e) => {
     e.preventDefault();
     if (!policyTitle.trim() || !policyText.trim()) {
@@ -329,7 +259,7 @@ const KnowledgeBaseTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }
         jobId: policyJobId || undefined,
         text: policyText.trim()
       });
-      setSubmitSuccess(res.data.message || 'Policy indexed successfully.');
+      setSubmitSuccess(res.data?.message || 'Policy indexed successfully.');
       setPolicyTitle('');
       setPolicyText('');
       setPolicyJobId('');
@@ -347,18 +277,18 @@ const KnowledgeBaseTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }
 
   return (
     <div className="space-y-6">
-      {/* Standardized PageHeader with Segmented Actions */}
+      {/* Standardized PageHeader with Subtab Toggles */}
       <PageHeader
-        title="Vector Knowledge Base"
-        category="Semantic Search & RAG"
-        icon={BrainCircuit}
+        title="Policy Indexing & Standards"
+        category="Knowledge Ingestion & Compliance"
+        icon={BookOpen}
         badge={
           <Badge variant="outline" className="flex items-center gap-1.5 bg-primary/10 text-primary border-primary/20 text-xs py-0.5">
             <Database className="w-3.5 h-3.5" />
             Qdrant Cloud • 384-d
           </Badge>
         }
-        description="Semantic vector search across candidate resumes and organizational hiring standards."
+        description="Manage, index, and calibrate organizational hiring rubrics and compliance standards into Qdrant Cloud."
         actions={
           <div className="flex items-center p-1 bg-secondary/80 rounded-xl border border-border shadow-2xs">
             <button
@@ -371,19 +301,7 @@ const KnowledgeBaseTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }
               }`}
             >
               <BookOpen className="w-3.5 h-3.5 text-primary" />
-              Policies ({policies.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveSubTab('search')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-                activeSubTab === 'search'
-                  ? 'bg-card text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Search className="w-3.5 h-3.5" />
-              Vector Search
+              Indexed Policies ({policies.length})
             </button>
             <button
               type="button"
@@ -419,7 +337,9 @@ const KnowledgeBaseTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }
           </div>
           <div className="min-w-0">
             <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Dense Vectors</p>
-            <p className="text-xl font-bold text-foreground tracking-tight">{policies.reduce((acc, p) => acc + (p.indexedChunks || 1), 0)}</p>
+            <p className="text-xl font-bold text-foreground tracking-tight">
+              {policies.reduce((acc, p) => acc + (p.indexedChunks || 1), 0)}
+            </p>
           </div>
         </div>
 
@@ -429,7 +349,9 @@ const KnowledgeBaseTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }
           </div>
           <div className="min-w-0">
             <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Role Targeted</p>
-            <p className="text-xl font-bold text-foreground tracking-tight">{policies.filter(p => !!p.jobId).length}</p>
+            <p className="text-xl font-bold text-foreground tracking-tight">
+              {policies.filter((p) => !!p.jobId).length}
+            </p>
           </div>
         </div>
 
@@ -439,7 +361,9 @@ const KnowledgeBaseTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }
           </div>
           <div className="min-w-0">
             <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Global Standards</p>
-            <p className="text-xl font-bold text-foreground tracking-tight">{policies.filter(p => !p.jobId).length}</p>
+            <p className="text-xl font-bold text-foreground tracking-tight">
+              {policies.filter((p) => !p.jobId).length}
+            </p>
           </div>
         </div>
       </div>
@@ -451,7 +375,9 @@ const KnowledgeBaseTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{actionSuccess}</span>
           </div>
-          <button onClick={() => setActionSuccess('')} className="text-muted-foreground hover:text-foreground text-xs">✕</button>
+          <button onClick={() => setActionSuccess('')} className="text-muted-foreground hover:text-foreground text-xs">
+            ✕
+          </button>
         </div>
       )}
 
@@ -461,7 +387,9 @@ const KnowledgeBaseTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{actionError}</span>
           </div>
-          <button onClick={() => setActionError('')} className="text-muted-foreground hover:text-foreground text-xs">✕</button>
+          <button onClick={() => setActionError('')} className="text-muted-foreground hover:text-foreground text-xs">
+            ✕
+          </button>
         </div>
       )}
 
@@ -561,7 +489,8 @@ const KnowledgeBaseTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }
               {policies
                 .filter((p) => {
                   const matchesCat = policyFilterCategory === 'all' || p.category === policyFilterCategory;
-                  const matchesQuery = !policySearchTerm || 
+                  const matchesQuery =
+                    !policySearchTerm ||
                     p.title?.toLowerCase().includes(policySearchTerm.toLowerCase()) ||
                     p.documentId?.toLowerCase().includes(policySearchTerm.toLowerCase()) ||
                     p.text?.toLowerCase().includes(policySearchTerm.toLowerCase());
@@ -589,11 +518,16 @@ const KnowledgeBaseTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }
                               {catCfg.label}
                             </span>
                           </div>
-                          
+
                           {policy.jobId ? (
-                            <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md flex items-center gap-1 max-w-[140px] truncate" title={typeof policy.jobId === 'object' ? policy.jobId.title : 'Target Opening'}>
+                            <span
+                              className="text-[10px] font-medium text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md flex items-center gap-1 max-w-[140px] truncate"
+                              title={typeof policy.jobId === 'object' ? policy.jobId.title : 'Target Opening'}
+                            >
                               <FolderGit2 className="w-3 h-3 shrink-0" />
-                              <span className="truncate">{typeof policy.jobId === 'object' ? policy.jobId.title : 'Target Opening'}</span>
+                              <span className="truncate">
+                                {typeof policy.jobId === 'object' ? policy.jobId.title : 'Target Opening'}
+                              </span>
                             </span>
                           ) : (
                             <span className="text-[10px] text-muted-foreground bg-secondary/80 border border-border/50 px-2 py-0.5 rounded-md flex items-center gap-1">
@@ -673,239 +607,6 @@ const KnowledgeBaseTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }
                 })}
             </div>
           )}
-        </div>
-      ) : activeSubTab === 'search' ? (
-        /* Modern 2-Column Split Layout */
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          
-          {/* Left Column: Filter & Search Parameters Rail */}
-          <aside className="lg:col-span-4 space-y-4">
-            <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-border/60">
-                <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                  <Filter className="w-3.5 h-3.5 text-primary" />
-                  Search Parameters
-                </span>
-                <span className="text-[10px] text-muted-foreground">Cosine L2</span>
-              </div>
-
-              {/* Target Collection Segmented Toggle */}
-              <div>
-                <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1.5">Target Collection</label>
-                <div className="grid grid-cols-2 gap-1 p-1 bg-secondary/60 rounded-lg border border-border">
-                  <button
-                    type="button"
-                    onClick={() => setCollection('resumes')}
-                    className={`py-1.5 text-xs font-medium rounded-md transition-all text-center ${
-                      collection === 'resumes'
-                        ? 'bg-card text-foreground shadow-xs font-semibold'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    Resumes
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCollection('policies')}
-                    className={`py-1.5 text-xs font-medium rounded-md transition-all text-center ${
-                      collection === 'policies'
-                        ? 'bg-card text-foreground shadow-xs font-semibold'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    Policies
-                  </button>
-                </div>
-              </div>
-
-              {/* Filter by Opening */}
-              {collection === 'resumes' && (
-                <div>
-                  <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1.5">Role Opening</label>
-                  <Select
-                    size="sm"
-                    value={activeJobId}
-                    onChange={(e) => handleJobChange(e.target.value)}
-                  >
-                    <option value="all">All Roles ({jobs.length})</option>
-                    {jobs.map((job) => (
-                      <option key={job._id} value={job._id}>
-                        {job.title}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-              )}
-
-              {/* Similarity Slider */}
-              <div>
-                <div className="flex justify-between items-center mb-1.5">
-                  <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Min Similarity</label>
-                  <span className="text-xs font-bold text-primary tabular-nums bg-primary/10 px-2 py-0.5 rounded">
-                    {Math.round(minSimilarity * 100)}%
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min="0.2"
-                  max="0.95"
-                  step="0.05"
-                  value={minSimilarity}
-                  onChange={(e) => setMinSimilarity(parseFloat(e.target.value))}
-                  className="w-full accent-primary cursor-pointer h-1.5 mt-1"
-                />
-              </div>
-
-              {/* Top K */}
-              <div>
-                <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1.5">Result Limit</label>
-                <Select
-                  size="sm"
-                  value={topK}
-                  onChange={(e) => setTopK(Number(e.target.value))}
-                >
-                  <option value="3">Top 3 matches</option>
-                  <option value="5">Top 5 matches</option>
-                  <option value="8">Top 8 matches</option>
-                  <option value="10">Top 10 matches</option>
-                </Select>
-              </div>
-            </div>
-
-            {/* Compact Vector Engine Stats */}
-            <div className="bg-secondary/40 border border-border rounded-xl p-3.5 space-y-2 text-xs">
-              <div className="flex justify-between items-center text-muted-foreground">
-                <span>Collections</span>
-                <span className="font-semibold text-foreground">2 Active</span>
-              </div>
-              <div className="flex justify-between items-center text-muted-foreground">
-                <span>Embedding Model</span>
-                <span className="font-mono text-foreground text-[11px]">bge-small-en</span>
-              </div>
-              <div className="flex justify-between items-center text-muted-foreground">
-                <span>Vector Dimension</span>
-                <span className="font-semibold text-foreground">384-d</span>
-              </div>
-            </div>
-          </aside>
-
-          {/* Right Column: Command Search Bar & Results Stream */}
-          <main className="lg:col-span-8 space-y-4">
-            {/* Search Input Bar */}
-            <form onSubmit={handleSearch} className="bg-card border border-border rounded-xl p-3 shadow-xs space-y-2.5">
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-                  <input
-                    type="text"
-                    placeholder="Search candidate skills, tech stacks, or policies..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full bg-background border border-input rounded-lg pl-9 pr-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-ring"
-                  />
-                </div>
-                <Button type="submit" loading={isSearching} disabled={!searchQuery.trim()} className="px-5 shrink-0">
-                  Search
-                </Button>
-              </div>
-
-              {/* Instant Query Suggestions */}
-              <div className="flex items-center gap-1.5 flex-wrap pt-1 text-[11px] text-muted-foreground">
-                <span className="text-muted-foreground/80 font-medium">Try:</span>
-                {SUGGESTED_QUERIES.map((sq, sIdx) => (
-                  <button
-                    key={sIdx}
-                    type="button"
-                    onClick={(e) => handleSearch(e, sq)}
-                    className="px-2 py-0.5 rounded-md bg-secondary hover:bg-accent text-foreground transition-colors hover:text-primary border border-border/50 text-[11px]"
-                  >
-                    {sq}
-                  </button>
-                ))}
-              </div>
-            </form>
-
-            {searchError && (
-              <div className="text-xs text-destructive bg-destructive/10 border border-destructive/20 rounded-lg p-3 flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                {searchError}
-              </div>
-            )}
-
-            {/* Results Feed */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between px-1">
-                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  Matches ({searchResults.length})
-                </span>
-                {searchResults.length > 0 && (
-                  <span className="text-[11px] text-muted-foreground">Sorted by cosine score</span>
-                )}
-              </div>
-
-              {searchResults.length === 0 ? (
-                <EmptyState
-                  icon={Search}
-                  title="No vector results yet"
-                  description="Type a search query above or click a suggestion to inspect vector compatibility."
-                  className="py-12"
-                />
-              ) : (
-                <div className="space-y-2.5">
-                  {searchResults.map((item, idx) => {
-                    const scorePercent = Math.round((item.score || 0) * 100);
-                    const isHighMatch = scorePercent >= 80;
-
-                    return (
-                      <div
-                        key={item.id || idx}
-                        className="border border-border bg-card rounded-xl p-4 shadow-xs hover:border-primary/40 transition-colors space-y-2"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 flex-wrap text-xs">
-                            <span className="font-semibold text-foreground">
-                              {item.payload?.title || item.payload?.candidateName || `Result #${idx + 1}`}
-                            </span>
-                            {item.payload?.category && (
-                              <Badge variant="secondary" className="text-[10px]">
-                                {item.payload.category}
-                              </Badge>
-                            )}
-                            {item.payload?.jobId && (
-                              <span className="text-[11px] font-medium text-amber-600 bg-amber-500/10 px-2 py-0.5 rounded">
-                                {jobs.find(j => j._id === item.payload.jobId)?.title || 'Assigned Job'}
-                              </span>
-                            )}
-                          </div>
-
-                          <span
-                            className={`text-xs font-bold px-2 py-0.5 rounded-md tabular-nums ${
-                              isHighMatch
-                                ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20'
-                                : 'bg-amber-500/10 text-amber-600 border border-amber-500/20'
-                            }`}
-                          >
-                            {scorePercent}% match
-                          </span>
-                        </div>
-
-                        <p className="text-xs text-foreground/90 bg-secondary/30 p-3 rounded-lg border border-border/50 leading-relaxed font-mono whitespace-pre-wrap">
-                          {item.text}
-                        </p>
-
-                        <div className="flex items-center gap-4 text-[10px] text-muted-foreground pt-1">
-                          <span>Point: {item.id?.toString().slice(0, 8)}...</span>
-                          {item.payload?.indexedAt && (
-                            <span>Indexed: {new Date(item.payload.indexedAt).toLocaleDateString()}</span>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </main>
         </div>
       ) : (
         /* Add Policy Layout with Template Quick-Fill */
@@ -1291,4 +992,4 @@ const KnowledgeBaseTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }
   );
 };
 
-export default KnowledgeBaseTab;
+export default PolicyIndexingTab;
