@@ -510,7 +510,9 @@ export default function WorkflowsTab({
                             </div>
                             <div className="text-right shrink-0">
                               <div className="text-sm font-bold text-amber-600 dark:text-amber-500 tabular-nums">
-                                {selectedCandidate.dsa_score != null ? `${selectedCandidate.dsa_score}%` : '—'}
+                                {(selectedCandidate.dsa_score ?? selectedCandidate.leetcode_score) != null
+                                  ? `${selectedCandidate.dsa_score ?? selectedCandidate.leetcode_score}%`
+                                  : '—'}
                               </div>
                               <span className="text-[9px] uppercase font-semibold text-muted-foreground tracking-wider block">
                                 DSA Score
@@ -521,7 +523,7 @@ export default function WorkflowsTab({
                           {/* Hover Tooltip Breakdown */}
                           <div className="absolute right-0 bottom-full mb-2 hidden group-hover:block z-50 pointer-events-none transition-opacity duration-150 animate-in fade-in zoom-in-95">
                             <LeetCodeScoreTooltip
-                              dsaScore={selectedCandidate.dsa_score}
+                              dsaScore={selectedCandidate.dsa_score ?? selectedCandidate.leetcode_score}
                               username={selectedCandidate.leetcode_username}
                               metrics={selectedCandidate.leetcode_metrics}
                             />
