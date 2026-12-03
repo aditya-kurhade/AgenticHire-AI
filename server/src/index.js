@@ -23,7 +23,6 @@ const startServer = async () => {
   try {
     // Connect to MongoDB
     await connectDB();
-    console.log('MongoDB connection initialized.');
 
     // Initialize Qdrant collections
     await initQdrantCollections();

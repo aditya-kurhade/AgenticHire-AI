@@ -176,7 +176,7 @@ const JobDetails = () => {
               </Button>
             ) : (
               <Button
-                onClick={() => navigate(`/jobs/${job._id}/apply`)}
+                onClick={() => navigate(`/jobs/${job.id}/apply`)}
                 className="w-full sm:w-auto flex items-center gap-1.5"
                 size="lg"
               >

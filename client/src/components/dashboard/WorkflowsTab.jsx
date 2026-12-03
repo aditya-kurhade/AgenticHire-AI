@@ -56,7 +56,7 @@ export default function WorkflowsTab({
   llmSettings,
   nodeColorsSpec
 }) {
-  const selectedCandidate = candidates?.find(c => c._id === selectedCandidateId);
+  const selectedCandidate = candidates?.find(c => c.id === selectedCandidateId);
   const [isInterviewModalOpen, setIsInterviewModalOpen] = useState(false);
   const [autoApproval, setAutoApproval] = useState({ enabled: false, threshold: 80 });
   const [autoApprovalUpdating, setAutoApprovalUpdating] = useState(false);
@@ -219,7 +219,7 @@ export default function WorkflowsTab({
             </div>
             <div className="space-y-1.5 overflow-y-auto max-h-[520px] pr-0.5 no-scrollbar">
               {candidates.map((c) => {
-                const isSelected = selectedCandidateId === c._id;
+                const isSelected = selectedCandidateId === c.id;
                 const status = c.status || 'pending';
                 const isShortlisted = status === 'shortlist';
                 const isRejected = status === 'reject';
@@ -227,9 +227,9 @@ export default function WorkflowsTab({
 
                 return (
                   <button
-                    key={c._id}
+                    key={c.id}
                     type="button"
-                    onClick={() => setSelectedCandidateId(c._id)}
+                    onClick={() => setSelectedCandidateId(c.id)}
                     className={`w-full text-left p-3 rounded-lg border transition-all ${
                       isSelected
                         ? 'bg-primary/10 border-primary text-primary font-semibold shadow-xs'
@@ -348,7 +348,7 @@ export default function WorkflowsTab({
                   let badge = 'Pending';
                   let iconColor = 'bg-secondary text-muted-foreground border-border';
 
-                  const selectedCandidate = candidates.find(c => c._id === selectedCandidateId);
+                  const selectedCandidate = candidates.find(c => c.id === selectedCandidateId);
                   const isCandidateRejected = selectedCandidate?.status === 'reject';
                   const isInterviewAgentSkipped = step.key === 'interview_agent' && isCandidateRejected && selectedWorkflow && (
                     selectedWorkflow.current_state === 'email_agent' ||
@@ -642,7 +642,7 @@ export default function WorkflowsTab({
               <div className="flex-1 p-3.5 font-mono text-[11px] leading-relaxed overflow-y-auto space-y-2 no-scrollbar">
                 {workflowLogs.length > 0 ? (
                   workflowLogs.map((log, idx) => (
-                    <div key={log._id || idx} className="border-b border-slate-800/80 pb-2">
+                    <div key={log.id || idx} className="border-b border-slate-800/80 pb-2">
                       <div className="flex justify-between items-center text-[10px] opacity-75">
                         <span className="text-amber-400 font-semibold">{log.agent_name?.toUpperCase()}</span>
                         <span className={
@@ -699,8 +699,8 @@ export default function WorkflowsTab({
       <InterviewModal
         isOpen={isInterviewModalOpen}
         onClose={() => setIsInterviewModalOpen(false)}
-        candidate={candidates.find(c => c._id === selectedCandidateId)}
-        jobTitle={candidates.find(c => c._id === selectedCandidateId)?.job_id?.title}
+        candidate={candidates.find(c => c.id === selectedCandidateId)}
+        jobTitle={candidates.find(c => c.id === selectedCandidateId)?.job_id?.title}
       />
     </div>
   );

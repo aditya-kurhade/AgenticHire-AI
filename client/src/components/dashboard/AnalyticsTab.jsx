@@ -29,7 +29,7 @@ export default function AnalyticsTab({
   selectedJobId,
   setSelectedJobId
 }) {
-  const currentJob = jobs.find(j => j._id === selectedJobId);
+  const currentJob = jobs.find(j => j.id === selectedJobId);
 
   const avgMatch = analyticsData?.avgMatchScore;
   const shortlistRate = analyticsData?.rates?.shortlist;

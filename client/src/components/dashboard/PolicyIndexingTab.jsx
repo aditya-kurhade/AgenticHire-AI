@@ -154,7 +154,7 @@ const PolicyIndexingTab = ({ jobs = [] }) => {
     setEditingPolicy(policy);
     setEditTitle(policy.title || '');
     setEditCategory(policy.category || 'engineering');
-    setEditJobId(policy.jobId?._id || policy.jobId || '');
+    setEditJobId(policy.jobId?.id || policy.jobId || '');
     setEditText(policy.text || '');
     setEditError('');
   };
@@ -699,7 +699,7 @@ const PolicyIndexingTab = ({ jobs = [] }) => {
                   >
                     <option value="">All Openings (Global Standard)</option>
                     {jobs.map((job) => (
-                      <option key={job._id} value={job._id}>
+                      <option key={job.id} value={job.id}>
                         {job.title}
                       </option>
                     ))}
@@ -821,7 +821,7 @@ const PolicyIndexingTab = ({ jobs = [] }) => {
                   >
                     <option value="">All Openings (Global Standard)</option>
                     {jobs.map((job) => (
-                      <option key={job._id} value={job._id}>
+                      <option key={job.id} value={job.id}>
                         {job.title}
                       </option>
                     ))}

@@ -1,5 +1,4 @@
-const Workflow = require('../models/Workflow');
-const WorkflowLog = require('../models/WorkflowLog');
+const { pool } = require('../config/db');
 const HiringWorkflowEngine = require('../workflows/hiringWorkflow');
 const specLoader = require('../utils/specLoader');
 const { getLLMConfig, setLLMConfig, checkOllamaHealth } = require('../utils/llmClient');
@@ -101,16 +100,17 @@ const updateWorkflowLLMSettings = async (req, res) => {
  */
 const getWorkflowByCandidateId = async (req, res) => {
   try {
-    const workflow = await Workflow.findOne({ candidate_id: req.params.candidateId });
+    const wfRes = await pool.query(`SELECT * FROM workflows WHERE candidate_id = $1`, [req.params.candidateId]);
+    const workflow = wfRes.rows[0];
     if (!workflow) {
       return res.status(200).json({ success: true, data: null });
     }
-    const logs = await WorkflowLog.find({ workflow_id: workflow._id }).sort({ created_at: 1 });
+    const logsRes = await pool.query(`SELECT * FROM workflow_logs WHERE workflow_id = $1 ORDER BY created_at ASC`, [workflow.id]);
     return res.status(200).json({
       success: true,
       data: {
         workflow,
-        logs
+        logs: logsRes.rows
       }
     });
   } catch (error) {
@@ -130,19 +130,21 @@ const startWorkflow = async (req, res) => {
       return res.status(400).json({ success: false, error: 'candidateId and jobId are required.' });
     }
 
-    // Check if workflow already exists
-    let workflow = await Workflow.findOne({ candidate_id: candidateId, job_id: jobId });
-    if (workflow) {
-      return res.status(400).json({ success: false, error: 'Workflow already started for this application.', workflow });
+    const existingRes = await pool.query(
+      `SELECT * FROM workflows WHERE candidate_id = $1 AND job_id = $2`,
+      [candidateId, jobId]
+    );
+    if (existingRes.rows[0]) {
+      return res.status(400).json({ success: false, error: 'Workflow already started for this application.', workflow: existingRes.rows[0] });
     }
 
-    // Create workflow entry
-    workflow = await Workflow.create({
-      candidate_id: candidateId,
-      job_id: jobId,
-      current_state: 'resume_parser',
-      status: 'running'
-    });
+    const wfRes = await pool.query(
+      `INSERT INTO workflows (candidate_id, job_id, current_step, current_state, status)
+       VALUES ($1, $2, 'resume_parser', 'resume_parser', 'running')
+       RETURNING *`,
+      [candidateId, jobId]
+    );
+    const workflow = wfRes.rows[0];
 
     // Run async in background (without blocking client response)
     HiringWorkflowEngine.execute(workflow._id).catch(err => {
@@ -176,7 +178,8 @@ const approveWorkflow = async (req, res) => {
       return res.status(400).json({ success: false, error: "Decision must be either 'approve' or 'reject'." });
     }
 
-    const workflow = await Workflow.findById(workflowId);
+    const wfRes = await pool.query(`SELECT * FROM workflows WHERE id = $1`, [workflowId]);
+    const workflow = wfRes.rows[0];
     if (!workflow) {
       return res.status(404).json({ success: false, error: 'Workflow not found.' });
     }
@@ -207,7 +210,8 @@ const retryWorkflow = async (req, res) => {
       return res.status(400).json({ success: false, error: 'workflowId is required.' });
     }
 
-    const workflow = await Workflow.findById(workflowId);
+    const wfRes = await pool.query(`SELECT * FROM workflows WHERE id = $1`, [workflowId]);
+    const workflow = wfRes.rows[0];
     if (!workflow) {
       return res.status(404).json({ success: false, error: 'Workflow not found.' });
     }
@@ -217,17 +221,19 @@ const retryWorkflow = async (req, res) => {
     }
 
     // Run async execution retry
-    HiringWorkflowEngine.execute(workflow._id).catch(err => {
-      console.error(`Background workflow retry error for ${workflow._id}:`, err.message);
+    HiringWorkflowEngine.execute(workflow.id).catch(err => {
+      console.error(`Background workflow retry error for ${workflow.id}:`, err.message);
     });
 
-    workflow.status = 'running';
-    await workflow.save();
+    const updRes = await pool.query(
+      `UPDATE workflows SET status = 'running', updated_at = NOW() WHERE id = $1 RETURNING *`,
+      [workflowId]
+    );
 
     return res.status(200).json({
       success: true,
       message: 'Workflow retry triggered successfully',
-      data: workflow
+      data: updRes.rows[0]
     });
   } catch (error) {
     console.error('Retry workflow error:', error.message);
@@ -242,12 +248,14 @@ const retryWorkflow = async (req, res) => {
  */
 const getWorkflowById = async (req, res) => {
   try {
-    const workflow = await Workflow.findById(req.params.id);
+    const wfRes = await pool.query(`SELECT * FROM workflows WHERE id = $1`, [req.params.id]);
+    const workflow = wfRes.rows[0];
     if (!workflow) {
       return res.status(404).json({ success: false, error: 'Workflow not found.' });
     }
 
-    const logs = await WorkflowLog.find({ workflow_id: workflow._id }).sort({ created_at: 1 });
+    const logsRes = await pool.query(`SELECT * FROM workflow_logs WHERE workflow_id = $1 ORDER BY created_at ASC`, [workflow.id]);
+    const logs = logsRes.rows;
 
     return res.status(200).json({
       success: true,

@@ -79,7 +79,7 @@ const CandidateCopilotTab = ({ candidates = [], jobs = [], onCandidateUpdated })
   // Filter candidate options based on job and search input
   const selectableCandidates = useMemo(() => {
     return candidates.filter((c) => {
-      const matchesJob = selectedJobFilter === 'all' || (c.job_id?._id || c.job_id) === selectedJobFilter;
+      const matchesJob = selectedJobFilter === 'all' || (c.job_id?.id || c.job_id) === selectedJobFilter;
       const q = searchQuery.toLowerCase().trim();
       const matchesSearch = !q ||
         c.name?.toLowerCase().includes(q) ||
@@ -92,14 +92,14 @@ const CandidateCopilotTab = ({ candidates = [], jobs = [], onCandidateUpdated })
   // Active selected candidate
   const candidate = useMemo(() => {
     if (activeCandidateId) {
-      return candidates.find(c => c._id === activeCandidateId);
+      return candidates.find(c => c.id === activeCandidateId);
     }
     return selectableCandidates[0] || null;
   }, [candidates, activeCandidateId, selectableCandidates]);
 
   const targetJob = useMemo(() => {
     if (!candidate) return null;
-    return jobs.find(j => j._id === (candidate.job_id?._id || candidate.job_id));
+    return jobs.find(j => j.id === (candidate.job_id?.id || candidate.job_id));
   }, [candidate, jobs]);
 
   const parsedResume = candidate?.parsed_resume_json || {};
@@ -150,11 +150,11 @@ const CandidateCopilotTab = ({ candidates = [], jobs = [], onCandidateUpdated })
 
   // Recruiter Status Decision Trigger
   const handleUpdateStatus = async (newStatus) => {
-    if (!candidate?._id) return;
+    if (!candidate?.id) return;
     try {
       setActionLoading(true);
       await api.post('/candidates/batch-status', {
-        candidateIds: [candidate._id],
+        candidateIds: [candidate.id],
         status: newStatus
       });
       toast.success(`Candidate marked as '${newStatus.toUpperCase()}'!`);
@@ -168,7 +168,7 @@ const CandidateCopilotTab = ({ candidates = [], jobs = [], onCandidateUpdated })
   };
 
   const handleSaveNotes = () => {
-    localStorage.setItem(`agentichire_notes_${candidate?._id}`, interviewNotes);
+    localStorage.setItem(`agentichire_notes_${candidate?.id}`, interviewNotes);
     setNoteSaved(true);
     toast.success('Interview notes saved locally');
     setTimeout(() => setNoteSaved(false), 2000);
@@ -282,7 +282,7 @@ const CandidateCopilotTab = ({ candidates = [], jobs = [], onCandidateUpdated })
             >
               <option value="all">All Roles ({jobs.length})</option>
               {jobs.map((job) => (
-                <option key={job._id} value={job._id}>
+                <option key={job.id} value={job.id}>
                   {job.title}
                 </option>
               ))}
@@ -292,12 +292,12 @@ const CandidateCopilotTab = ({ candidates = [], jobs = [], onCandidateUpdated })
           <div className="w-48 shrink-0">
             <Select
               size="sm"
-              value={candidate?._id || ''}
+              value={candidate?.id || ''}
               onChange={(e) => setActiveCandidateId(e.target.value)}
               className="py-1 text-xs h-8 font-medium rounded-xl bg-secondary/30 border-border/70"
             >
               {selectableCandidates.map((c) => (
-                <option key={c._id} value={c._id}>
+                <option key={c.id} value={c.id}>
                   {c.name} ({c.match_score || 0}%)
                 </option>
               ))}
@@ -848,7 +848,7 @@ const CandidateCopilotTab = ({ candidates = [], jobs = [], onCandidateUpdated })
 
               <div className="pt-2.5 mt-3 border-t border-border/70 flex items-center justify-between text-xs text-muted-foreground">
                 <span className="text-[11px]">Audit Source</span>
-                <span className="text-foreground font-mono text-[10px]">Verified Candidate ID: {candidate._id.slice(-6)}</span>
+                <span className="text-foreground font-mono text-[10px]">Verified Candidate ID: {candidate.id.slice(-6)}</span>
               </div>
             </div>
 

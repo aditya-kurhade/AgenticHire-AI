@@ -1,8 +1,6 @@
 const fs = require('fs');
 const { z } = require('zod');
-const Candidate = require('../models/Candidate');
-const Job = require('../models/Job');
-const Workflow = require('../models/Workflow');
+const { pool } = require('../config/db');
 const HiringWorkflowEngine = require('../workflows/hiringWorkflow');
 
 const candidateSchema = z.object({
@@ -36,8 +34,9 @@ const uploadCandidate = async (req, res) => {
 
     const { name, email, phone, github_url, leetcode_url, jobId } = validationResult.data;
 
-    // Verify Job exists and is active for applications
-    const job = await Job.findById(jobId);
+    // Verify Job exists and is active
+    const jobRes = await pool.query(`SELECT * FROM jobs WHERE id = $1`, [jobId]);
+    const job = jobRes.rows[0];
     if (!job) {
       if (fs.existsSync(req.file.path)) {
         fs.unlinkSync(req.file.path);
@@ -55,47 +54,48 @@ const uploadCandidate = async (req, res) => {
       });
     }
 
-    // Clean github handle from provided url if present
     const cleanHandle = github_url ? (github_url.match(/github\.com\/([a-zA-Z0-9_\-]+)/i)?.[1] || github_url.replace(/^@/, '').trim()) : null;
-
-    // Clean leetcode handle from provided url if present
     const cleanLeetcodeHandle = leetcode_url ? (leetcode_url.match(/leetcode\.(?:com|cn)\/(?:u\/)?([a-zA-Z0-9_\-]+)/i)?.[1] || leetcode_url.replace(/^@/, '').trim()) : null;
 
-    // Create Candidate entry
-    const candidate = await Candidate.create({
-      name,
-      email,
-      phone: phone || '',
-      github_url: github_url || '',
-      github_username: cleanHandle,
-      leetcode_url: leetcode_url || '',
-      leetcode_username: cleanLeetcodeHandle,
-      resume_url: `/uploads/${req.file.filename}`,
-      job_id: job._id,
-      status: 'pending'
-    });
+    const candRes = await pool.query(
+      `INSERT INTO candidates (name, email, phone, github_url, github_username, leetcode_url, leetcode_username, resume_url, resume_path, job_id, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'pending')
+       RETURNING *`,
+      [
+        name,
+        email,
+        phone || '',
+        github_url || '',
+        cleanHandle,
+        leetcode_url || '',
+        cleanLeetcodeHandle,
+        `/uploads/${req.file.filename}`,
+        `/uploads/${req.file.filename}`,
+        job.id
+      ]
+    );
+    const candidate = candRes.rows[0];
 
-    // Auto-trigger the recruitment workflow
-    const workflow = await Workflow.create({
-      candidate_id: candidate._id,
-      job_id: job._id,
-      current_state: 'resume_parser',
-      status: 'running'
-    });
+    const wfRes = await pool.query(
+      `INSERT INTO workflows (candidate_id, job_id, current_step, current_state, status)
+       VALUES ($1, $2, 'resume_parser', 'resume_parser', 'running')
+       RETURNING *`,
+      [candidate.id, job.id]
+    );
+    const workflow = wfRes.rows[0];
 
-    HiringWorkflowEngine.execute(workflow._id).catch(err => {
-      console.error(`Background workflow run error for candidate ${candidate._id}:`, err.message);
+    HiringWorkflowEngine.execute(workflow.id).catch(err => {
+      console.error(`Background workflow run error for candidate ${candidate.id}:`, err.message);
     });
 
     return res.status(201).json({
       success: true,
       message: 'Application submitted successfully',
       data: candidate,
-      workflowId: workflow._id
+      workflowId: workflow.id
     });
   } catch (error) {
     console.error('Candidate upload error:', error.message);
-    // Cleanup file if uploaded
     if (req.file && fs.existsSync(req.file.path)) {
       fs.unlinkSync(req.file.path);
     }
@@ -111,27 +111,28 @@ const uploadCandidate = async (req, res) => {
 const getCandidates = async (req, res) => {
   try {
     const { jobId } = req.query;
-    let query = {};
-    if (jobId && jobId !== 'all') {
-      // Find directly by job_id or through workflows if legacy candidate missing job_id
-      const matchingWorkflows = await Workflow.find({ job_id: jobId }).select('candidate_id');
-      const candidateIds = matchingWorkflows.map(w => w.candidate_id);
-      query = {
-        $or: [
-          { job_id: jobId },
-          { _id: { $in: candidateIds } }
-        ]
-      };
-    }
+    const hasFilter = jobId && jobId !== 'all';
 
-    const candidates = await Candidate.find(query)
-      .populate('job_id', 'title min_experience required_skills')
-      .sort({ created_at: -1 });
+    const query = `
+      SELECT c.*,
+        json_build_object(
+          'id', j.id,
+          'title', j.title,
+          'min_experience', j.min_experience,
+          'required_skills', j.required_skills
+        ) AS job_id
+      FROM candidates c
+      LEFT JOIN jobs j ON c.job_id = j.id
+      ${hasFilter ? 'WHERE c.job_id = $1' : ''}
+      ORDER BY c.created_at DESC
+    `;
+
+    const result = await pool.query(query, hasFilter ? [jobId] : []);
 
     return res.status(200).json({
       success: true,
-      count: candidates.length,
-      data: candidates
+      count: result.rows.length,
+      data: result.rows
     });
   } catch (error) {
     console.error('List candidates error:', error.message);
@@ -146,10 +147,23 @@ const getCandidates = async (req, res) => {
  */
 const getCandidateById = async (req, res) => {
   try {
-    const candidate = await Candidate.findById(req.params.id).populate(
-      'job_id',
-      'title min_experience required_skills preferred_skills description'
-    );
+    const query = `
+      SELECT c.*,
+        json_build_object(
+          'id', j.id,
+          'title', j.title,
+          'min_experience', j.min_experience,
+          'required_skills', j.required_skills,
+          'preferred_skills', j.preferred_skills,
+          'description', j.description
+        ) AS job_id
+      FROM candidates c
+      LEFT JOIN jobs j ON c.job_id = j.id
+      WHERE c.id = $1
+    `;
+    const result = await pool.query(query, [req.params.id]);
+    const candidate = result.rows[0];
+
     if (!candidate) {
       return res.status(404).json({ success: false, error: 'Candidate not found' });
     }
@@ -159,9 +173,6 @@ const getCandidateById = async (req, res) => {
     });
   } catch (error) {
     console.error('Get candidate error:', error.message);
-    if (error.kind === 'ObjectId') {
-      return res.status(404).json({ success: false, error: 'Candidate not found' });
-    }
     return res.status(500).json({ success: false, error: 'Server error' });
   }
 };
@@ -181,15 +192,15 @@ const batchUpdateStatus = async (req, res) => {
       return res.status(400).json({ success: false, error: 'Invalid status. Must be shortlist, reject, or pending.' });
     }
 
-    const result = await Candidate.updateMany(
-      { _id: { $in: candidateIds } },
-      { $set: { status } }
+    const result = await pool.query(
+      `UPDATE candidates SET status = $1 WHERE id = ANY($2::int[])`,
+      [status, candidateIds.map(Number)]
     );
 
     return res.status(200).json({
       success: true,
-      message: `Updated status to '${status}' for ${result.modifiedCount} candidates`,
-      modifiedCount: result.modifiedCount
+      message: `Updated status to '${status}' for ${result.rowCount} candidates`,
+      modifiedCount: result.rowCount
     });
   } catch (error) {
     console.error('Batch update status error:', error.message);
@@ -213,7 +224,7 @@ const batchRetrigger = async (req, res) => {
     for (const candidateId of candidateIds) {
       try {
         const wf = await HiringWorkflowEngine.retrigger(candidateId);
-        retriggered.push({ candidateId, workflowId: wf._id, success: true });
+        retriggered.push({ candidateId, workflowId: wf.id, success: true });
       } catch (err) {
         console.error(`Failed to retrigger candidate ${candidateId}:`, err.message);
         retriggered.push({ candidateId, error: err.message, success: false });

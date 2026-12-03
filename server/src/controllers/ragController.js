@@ -1,6 +1,5 @@
 const { RAGService, Retriever, Indexer } = require('../rag/ragService');
-const Candidate = require('../models/Candidate');
-const Policy = require('../models/Policy');
+const { pool } = require('../config/db');
 const { callOpenRouter } = require('../utils/llmClient');
 
 /**
@@ -11,15 +10,35 @@ const { callOpenRouter } = require('../utils/llmClient');
 const getPoliciesController = async (req, res) => {
   try {
     const { category, jobId } = req.query;
-    const filter = {};
-    if (category && category !== 'all') filter.category = category;
-    if (jobId && jobId !== 'all') filter.jobId = jobId;
+    const conditions = [];
+    const params = [];
 
-    const policies = await Policy.find(filter).sort({ createdAt: -1 }).populate('jobId', 'title');
+    if (category && category !== 'all') {
+      params.push(category);
+      conditions.push(`p.category = $${params.length}`);
+    }
+    if (jobId && jobId !== 'all') {
+      params.push(jobId);
+      conditions.push(`p.job_id = $${params.length}`);
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const query = `
+      SELECT p.id, p.document_id AS "documentId", p.title, p.text, p.category,
+             p.indexed_chunks AS "indexedChunks", p.last_indexed_at AS "lastIndexedAt",
+             p.created_by AS "createdBy", p.created_at AS "createdAt",
+             CASE WHEN j.id IS NOT NULL THEN json_build_object('id', j.id, 'title', j.title) ELSE NULL END AS "jobId"
+      FROM policies p
+      LEFT JOIN jobs j ON p.job_id = j.id
+      ${whereClause}
+      ORDER BY p.created_at DESC
+    `;
+
+    const result = await pool.query(query, params);
     return res.status(200).json({
       success: true,
-      count: policies.length,
-      data: policies
+      count: result.rows.length,
+      data: result.rows
     });
   } catch (error) {
     console.error('getPoliciesController error:', error);
@@ -51,21 +70,31 @@ const indexPolicyController = async (req, res) => {
       createdBy: req.user ? req.user.id : 'system'
     });
 
-    // Upsert or save in MongoDB Policy collection
-    const policyDoc = await Policy.findOneAndUpdate(
-      { documentId },
-      {
-        documentId,
-        title,
-        text,
-        category: category || 'general',
-        jobId: jobId || null,
-        indexedChunks: result.indexedChunks || 1,
-        lastIndexedAt: new Date(),
-        createdBy: req.user?.name || req.user?.email || 'recruiter'
-      },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
-    );
+    // Upsert or save in PostgreSQL policies table
+    const upsertQuery = `
+      INSERT INTO policies (document_id, title, text, category, job_id, indexed_chunks, last_indexed_at, created_by)
+      VALUES ($1, $2, $3, $4, $5, $6, NOW(), $7)
+      ON CONFLICT (document_id) DO UPDATE SET
+        title = EXCLUDED.title,
+        text = EXCLUDED.text,
+        category = EXCLUDED.category,
+        job_id = EXCLUDED.job_id,
+        indexed_chunks = EXCLUDED.indexed_chunks,
+        last_indexed_at = NOW()
+      RETURNING id, document_id AS "documentId", title, text, category,
+                job_id AS "jobId", indexed_chunks AS "indexedChunks",
+                last_indexed_at AS "lastIndexedAt", created_by AS "createdBy"
+    `;
+    const dbRes = await pool.query(upsertQuery, [
+      documentId,
+      title,
+      text,
+      category || 'general',
+      jobId || null,
+      result.indexedChunks || 1,
+      req.user?.name || req.user?.email || 'recruiter'
+    ]);
+    const policyDoc = dbRes.rows[0];
 
     return res.status(201).json({
       success: true,
@@ -94,8 +123,8 @@ const deletePolicyController = async (req, res) => {
     // 1. Delete vectors from Qdrant policies collection
     await Indexer.deleteDocument('policies', documentId);
 
-    // 2. Delete record from MongoDB
-    await Policy.findOneAndDelete({ documentId });
+    // 2. Delete record from PostgreSQL
+    await pool.query(`DELETE FROM policies WHERE document_id = $1`, [documentId]);
 
     return res.status(200).json({
       success: true,
@@ -117,37 +146,47 @@ const updatePolicyController = async (req, res) => {
     const { documentId } = req.params;
     const { title, text, category, jobId } = req.body;
 
-    const policy = await Policy.findOne({ documentId });
+    const findRes = await pool.query(`SELECT * FROM policies WHERE document_id = $1`, [documentId]);
+    const policy = findRes.rows[0];
     if (!policy) {
       return res.status(404).json({ success: false, error: 'Policy not found' });
     }
 
-    if (title) policy.title = title.trim();
-    if (text) policy.text = text.trim();
-    if (category) policy.category = category;
-    if (jobId !== undefined) policy.jobId = jobId || null;
+    const newTitle = title ? title.trim() : policy.title;
+    const newText = text ? text.trim() : policy.text;
+    const newCategory = category || policy.category;
+    const newJobId = jobId !== undefined ? (jobId || null) : policy.job_id;
 
     // 1. Delete previous chunks for this document in Qdrant
     await Indexer.deleteDocument('policies', documentId);
 
     // 2. Re-index new text & metadata into Qdrant
-    const result = await RAGService.indexPolicy(policy.documentId, policy.text, {
-      title: policy.title,
-      category: policy.category,
-      jobId: policy.jobId ? policy.jobId.toString() : null,
-      createdBy: policy.createdBy || (req.user ? req.user.id : 'recruiter')
+    const result = await RAGService.indexPolicy(documentId, newText, {
+      title: newTitle,
+      category: newCategory,
+      jobId: newJobId ? newJobId.toString() : null,
+      createdBy: policy.created_by || (req.user ? req.user.id : 'recruiter')
     });
 
-    policy.indexedChunks = result.indexedChunks || 1;
-    policy.lastIndexedAt = new Date();
-    await policy.save();
+    const indexedChunks = result.indexedChunks || 1;
+    await pool.query(
+      `UPDATE policies SET title = $1, text = $2, category = $3, job_id = $4, indexed_chunks = $5, last_indexed_at = NOW()
+       WHERE document_id = $6`,
+      [newTitle, newText, newCategory, newJobId, indexedChunks, documentId]
+    );
 
-    const populatedPolicy = await Policy.findById(policy._id).populate('jobId', 'title');
+    const popRes = await pool.query(
+      `SELECT p.id AS _id, p.id, p.document_id AS "documentId", p.title, p.text, p.category,
+              p.indexed_chunks AS "indexedChunks", p.last_indexed_at AS "lastIndexedAt",
+              CASE WHEN j.id IS NOT NULL THEN json_build_object('id', j.id, 'title', j.title) ELSE NULL END AS "jobId"
+       FROM policies p LEFT JOIN jobs j ON p.job_id = j.id WHERE p.document_id = $1`,
+      [documentId]
+    );
 
     return res.status(200).json({
       success: true,
-      message: `Policy '${policy.title}' updated and re-indexed into Qdrant (${policy.indexedChunks} chunks).`,
-      data: populatedPolicy
+      message: `Policy '${newTitle}' updated and re-indexed into Qdrant (${indexedChunks} chunks).`,
+      data: popRes.rows[0]
     });
   } catch (error) {
     console.error('updatePolicyController error:', error);
@@ -164,27 +203,31 @@ const reindexPolicyController = async (req, res) => {
   try {
     const { documentId } = req.params;
 
-    const policy = await Policy.findOne({ documentId });
+    const findRes = await pool.query(`SELECT * FROM policies WHERE document_id = $1`, [documentId]);
+    const policy = findRes.rows[0];
     if (!policy) {
       return res.status(404).json({ success: false, error: 'Policy not found' });
     }
 
     // Re-index into Qdrant
-    const result = await RAGService.indexPolicy(policy.documentId, policy.text, {
+    const result = await RAGService.indexPolicy(policy.document_id, policy.text, {
       title: policy.title,
       category: policy.category,
-      jobId: policy.jobId ? policy.jobId.toString() : null,
-      createdBy: policy.createdBy
+      jobId: policy.job_id ? policy.job_id.toString() : null,
+      createdBy: policy.created_by
     });
 
-    policy.indexedChunks = result.indexedChunks || 1;
-    policy.lastIndexedAt = new Date();
-    await policy.save();
+    const indexedChunks = result.indexedChunks || 1;
+    const updRes = await pool.query(
+      `UPDATE policies SET indexed_chunks = $1, last_indexed_at = NOW() WHERE document_id = $2
+       RETURNING id, document_id AS "documentId", title, text, category, indexed_chunks AS "indexedChunks", last_indexed_at AS "lastIndexedAt"`,
+      [indexedChunks, documentId]
+    );
 
     return res.status(200).json({
       success: true,
       message: `Policy '${policy.title}' successfully re-indexed into Qdrant (${result.indexedChunks} chunks)`,
-      data: policy
+      data: updRes.rows[0]
     });
   } catch (error) {
     console.error('reindexPolicyController error:', error);
@@ -226,13 +269,13 @@ const searchRagController = async (req, res) => {
       };
     }
 
-    // Ensure local in-memory store has candidates from MongoDB if store is empty
+    // Ensure local in-memory store has candidates from PostgreSQL if store is empty
     if (collection === 'resumes') {
       const inMemory = Indexer.getInMemoryStore();
       if (!inMemory.resumes || inMemory.resumes.length === 0) {
-        console.log('🔄 [RAG Pre-warm] In-memory store empty. Loading candidates from MongoDB...');
-        const candidates = await Candidate.find({}).limit(50);
-        for (const candidate of candidates) {
+        console.log('🔄 [RAG Pre-warm] In-memory store empty. Loading candidates from PostgreSQL...');
+        const candRes = await pool.query(`SELECT * FROM candidates LIMIT 50`);
+        for (const candidate of candRes.rows) {
           const parsed = candidate.parsed_resume_json || {};
           const text = [
             `Candidate Name: ${candidate.name || ''}`,
@@ -242,8 +285,8 @@ const searchRagController = async (req, res) => {
             `Summary: ${parsed.summary || ''}`
           ].join('\n');
 
-          await Indexer.indexDocument('resumes', candidate._id.toString(), text, {
-            candidateId: candidate._id.toString(),
+          await Indexer.indexDocument('resumes', candidate.id.toString(), text, {
+            candidateId: candidate.id.toString(),
             jobId: candidate.job_id ? candidate.job_id.toString() : '',
             candidateName: candidate.name,
             email: candidate.email
@@ -261,9 +304,13 @@ const searchRagController = async (req, res) => {
     // If 0 results were found in vector DB (e.g. resumes were parsed before RAG or Qdrant was empty),
     // automatically sync existing candidates from MongoDB so the query produces real results.
     if (results.length === 0 && collection === 'resumes') {
-      const candidateQuery = jobId && jobId !== 'all' ? { job_id: jobId } : {};
-      const candidates = await Candidate.find(candidateQuery).limit(10);
-      console.log(`🔄 [RAG Sync] Found ${candidates.length} candidates in MongoDB matching filter for on-the-fly indexing.`);
+      const hasJob = jobId && jobId !== 'all';
+      const candRes = await pool.query(
+        hasJob ? `SELECT * FROM candidates WHERE job_id = $1 LIMIT 10` : `SELECT * FROM candidates LIMIT 10`,
+        hasJob ? [jobId] : []
+      );
+      const candidates = candRes.rows;
+      console.log(`🔄 [RAG Sync] Found ${candidates.length} candidates in PostgreSQL matching filter for on-the-fly indexing.`);
 
       if (candidates.length > 0) {
         // Index them on the fly into RAG
@@ -277,8 +324,8 @@ const searchRagController = async (req, res) => {
             `Summary: ${parsed.summary || ''}`
           ].join('\n');
 
-          await Indexer.indexDocument('resumes', candidate._id.toString(), text, {
-            candidateId: candidate._id.toString(),
+          await Indexer.indexDocument('resumes', candidate.id.toString(), text, {
+            candidateId: candidate.id.toString(),
             jobId: candidate.job_id ? candidate.job_id.toString() : '',
             candidateName: candidate.name,
             email: candidate.email

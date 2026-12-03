@@ -1,11 +1,48 @@
 const fs = require('fs');
 const path = require('path');
 const specLoader = require('../utils/specLoader');
-const Workflow = require('../models/Workflow');
-const WorkflowLog = require('../models/WorkflowLog');
-const Candidate = require('../models/Candidate');
-const Job = require('../models/Job');
+const { pool } = require('../config/db');
 const { broadcast } = require('../services/websocketServer');
+
+// Simple raw SQL helpers for workflow persistence
+async function saveWorkflow(w) {
+  await pool.query(
+    `UPDATE workflows SET status = $1, current_step = $2, current_state = $2, requires_approval = $3, approval_status = $4, mcp_telemetry = $5, updated_at = NOW() WHERE id = $6`,
+    [w.status, w.current_state || w.current_step, !!w.requires_approval, w.approval_status || 'pending', JSON.stringify(w.mcp_telemetry || {}), w.id]
+  );
+  return w;
+}
+
+async function saveCandidate(c) {
+  await pool.query(
+    `UPDATE candidates SET parsed_resume_json = $1, match_score = $2, coding_score = $3, leetcode_score = $4, matched_skills = $5, missing_skills = $6, ai_summary = $7, status = $8, github_metrics = $9, leetcode_metrics = $10, interview_questions = $11 WHERE id = $12`,
+    [
+      JSON.stringify(c.parsed_resume_json || {}),
+      c.match_score || 0,
+      c.coding_score ?? null,
+      c.leetcode_score ?? null,
+      JSON.stringify(c.matched_skills || []),
+      JSON.stringify(c.missing_skills || []),
+      c.ai_summary || '',
+      c.status || 'pending',
+      JSON.stringify(c.github_metrics || {}),
+      JSON.stringify(c.leetcode_metrics || {}),
+      JSON.stringify(c.interview_questions || []),
+      c.id
+    ]
+  );
+  return c;
+}
+
+async function createWorkflowLog({ workflow_id, agent_name, input, output, status, error }) {
+  const res = await pool.query(
+    `INSERT INTO workflow_logs (workflow_id, step, agent_name, input, output, status, error, message)
+     VALUES ($1, $2, $2, $3, $4, $5, $6, $7)
+     RETURNING *`,
+    [workflow_id, agent_name, JSON.stringify(input || {}), JSON.stringify(output || {}), status || 'info', error || null, error || `${agent_name} ${status}`]
+  );
+  return res.rows[0];
+}
 
 // Import AI Agents
 const ResumeParserAgent = require('../agents/resumeParserAgent');
@@ -60,7 +97,7 @@ class HiringWorkflowEngine {
         const output = await agentFn(input);
         
         // Log successful execution
-        const logEntry = await WorkflowLog.create({
+        const logEntry = await createWorkflowLog({
           workflow_id: workflowId,
           agent_name: agentName,
           input,
@@ -82,7 +119,7 @@ class HiringWorkflowEngine {
         
         if (attempt >= maxRetries) {
           // Log final failure
-          const failLog = await WorkflowLog.create({
+          const failLog = await createWorkflowLog({
             workflow_id: workflowId,
             agent_name: agentName,
             input,
@@ -110,11 +147,14 @@ class HiringWorkflowEngine {
    * Starts or resumes a workflow execution.
    */
   static async execute(workflowId) {
-    const workflow = await Workflow.findById(workflowId);
+    const wfRes = await pool.query(`SELECT * FROM workflows WHERE id = $1`, [workflowId]);
+    const workflow = wfRes.rows[0];
     if (!workflow) throw new Error('Workflow not found.');
 
-    const candidate = await Candidate.findById(workflow.candidate_id);
-    const job = await Job.findById(workflow.job_id);
+    const candRes = await pool.query(`SELECT * FROM candidates WHERE id = $1`, [workflow.candidate_id]);
+    const jobRes = await pool.query(`SELECT * FROM jobs WHERE id = $1`, [workflow.job_id]);
+    const candidate = candRes.rows[0];
+    const job = jobRes.rows[0];
 
     if (!candidate || !job) {
       throw new Error('Candidate or Job associated with workflow not found.');
@@ -125,17 +165,17 @@ class HiringWorkflowEngine {
     if (startIndex === -1) startIndex = 0;
 
     workflow.status = 'running';
-    await workflow.save();
+    await saveWorkflow(workflow);
 
     try {
       for (let i = startIndex; i < nodeSequence.length; i++) {
         const node = nodeSequence[i];
         workflow.current_state = node;
-        await workflow.save();
+        await saveWorkflow(workflow);
 
         broadcast('workflow:state_change', {
-          workflowId: String(workflow._id),
-          candidateId: String(candidate._id),
+          workflowId: String(workflow.id),
+          candidateId: String(candidate.id),
           currentState: node,
           status: workflow.status
         });
@@ -152,12 +192,12 @@ class HiringWorkflowEngine {
             'resume_parser',
             async () => await ResumeParserAgent.parse(pdfBuffer),
             { resumePath },
-            workflow._id
+            workflow.id
           );
 
           // Update candidate parsed data
           candidate.parsed_resume_json = result.data;
-          await candidate.save();
+          await saveCandidate(candidate);
 
           console.log('\n======================================================');
           console.log('📄 [Agent 1: Resume Parser] COMPLETED WORK');
@@ -186,15 +226,15 @@ class HiringWorkflowEngine {
           const result = await this.runWithRetry(
             'embedding_agent',
             async () => {
-              return await EmbeddingAgent.indexFullDocument('resumes', candidate._id.toString(), candidateText, {
-                candidateId: candidate._id.toString(),
-                jobId: job._id.toString(),
+              return await EmbeddingAgent.indexFullDocument('resumes', candidate.id.toString(), candidateText, {
+                candidateId: candidate.id.toString(),
+                jobId: job.id.toString(),
                 candidateName: candidate.name,
                 email: candidate.email
               });
             },
-            { candidateId: candidate._id },
-            workflow._id
+            { candidateId: candidate.id },
+            workflow.id
           );
 
           console.log('\n======================================================');
@@ -203,7 +243,7 @@ class HiringWorkflowEngine {
           console.log(`📦 Collection     : 'resumes' in Qdrant Vector Cloud`);
           console.log(`📑 Indexed Chunks : ${result.indexedChunks || 1}`);
           console.log(`📐 Embedding Dim  : 384 dimensions (BAAI/bge-small-en-v1.5)`);
-          console.log(`💾 Stored For     : Candidate ID ${candidate._id}`);
+          console.log(`💾 Stored For     : Candidate ID ${candidate.id}`);
           console.log('======================================================\n');
         }
 
@@ -211,8 +251,8 @@ class HiringWorkflowEngine {
           const result = await this.runWithRetry(
             'matching_agent',
             async () => await MatchingAgent.evaluate(candidate.parsed_resume_json, job),
-            { candidateId: candidate._id, jobId: job._id },
-            workflow._id
+            { candidateId: candidate.id, jobId: job.id },
+            workflow.id
           );
 
           candidate.match_score = result.data.match_score;
@@ -223,7 +263,7 @@ class HiringWorkflowEngine {
           const githubHandle = candidate.github_url || candidate.github_username;
           if (githubHandle) {
             try {
-              console.log(`🐙 [Workflow ${workflow._id}] Triggering GitHub MCP Tool for candidate '${candidate.name}' (Target: ${githubHandle})...`);
+              console.log(`🐙 [Workflow ${workflow.id}] Triggering GitHub MCP Tool for candidate '${candidate.name}' (Target: ${githubHandle})...`);
               const githubAnalysis = await githubMcpConnector.analyzeDeveloperProfile(
                 githubHandle,
                 job.required_skills || [],
@@ -234,10 +274,10 @@ class HiringWorkflowEngine {
                 candidate.coding_score = githubAnalysis.coding_score;
                 candidate.github_username = githubAnalysis.username || candidate.github_username || githubHandle;
                 candidate.github_metrics = githubAnalysis;
-                console.log(`💻 [Workflow ${workflow._id}] GitHub MCP Evaluation Complete: Coding Score = ${candidate.coding_score}%`);
+                console.log(`💻 [Workflow ${workflow.id}] GitHub MCP Evaluation Complete: Coding Score = ${candidate.coding_score}%`);
               }
             } catch (ghErr) {
-              console.warn(`⚠️ [Workflow ${workflow._id}] GitHub MCP Evaluation non-fatal error:`, ghErr.message);
+              console.warn(`⚠️ [Workflow ${workflow.id}] GitHub MCP Evaluation non-fatal error:`, ghErr.message);
             }
           }
 
@@ -245,21 +285,21 @@ class HiringWorkflowEngine {
           const leetcodeHandle = candidate.leetcode_url || candidate.leetcode_username;
           if (leetcodeHandle) {
             try {
-              console.log(`⚡ [Workflow ${workflow._id}] Triggering LeetCode MCP Tool for candidate '${candidate.name}' (Target: ${leetcodeHandle})...`);
+              console.log(`⚡ [Workflow ${workflow.id}] Triggering LeetCode MCP Tool for candidate '${candidate.name}' (Target: ${leetcodeHandle})...`);
               const leetcodeAnalysis = await leetcodeMcpConnector.evaluateCandidate(leetcodeHandle, job);
 
               if (leetcodeAnalysis && leetcodeAnalysis.dsa_score !== null) {
                 candidate.dsa_score = leetcodeAnalysis.dsa_score;
                 candidate.leetcode_username = leetcodeAnalysis.username || candidate.leetcode_username || leetcodeHandle;
                 candidate.leetcode_metrics = leetcodeAnalysis.metrics;
-                console.log(`⚡ [Workflow ${workflow._id}] LeetCode MCP Evaluation Complete: DSA Score = ${candidate.dsa_score}%`);
+                console.log(`⚡ [Workflow ${workflow.id}] LeetCode MCP Evaluation Complete: DSA Score = ${candidate.dsa_score}%`);
               }
             } catch (lcErr) {
-              console.warn(`⚠️ [Workflow ${workflow._id}] LeetCode MCP Evaluation non-fatal error:`, lcErr.message);
+              console.warn(`⚠️ [Workflow ${workflow.id}] LeetCode MCP Evaluation non-fatal error:`, lcErr.message);
             }
           }
 
-          await candidate.save();
+          await saveCandidate(candidate);
 
           console.log('\n======================================================');
           console.log('🎯 [Agent 3: Matching Agent, GitHub MCP & LeetCode MCP] COMPLETED WORK');
@@ -282,11 +322,11 @@ class HiringWorkflowEngine {
             'shortlisting_agent',
             async () => ShortlistingAgent.evaluate(candidate.match_score),
             { matchScore: candidate.match_score },
-            workflow._id
+            workflow.id
           );
 
           candidate.status = result.data.status;
-          await candidate.save();
+          await saveCandidate(candidate);
 
           console.log('\n======================================================');
           console.log('⚖️ [Agent 4: Shortlisting Agent] COMPLETED WORK');
@@ -313,8 +353,8 @@ class HiringWorkflowEngine {
             console.log('======================================================\n');
 
             // Log auto-approval action
-            await WorkflowLog.create({
-              workflow_id: workflow._id,
+            await createWorkflowLog({
+              workflow_id: workflow.id,
               agent_name: 'human_approval',
               input: { autoApproved: true, score: candidateScore, threshold },
               output: { success: true, decision: 'approve', mode: 'auto' },
@@ -322,11 +362,11 @@ class HiringWorkflowEngine {
             });
 
             candidate.status = 'shortlist';
-            await candidate.save();
+            await saveCandidate(candidate);
 
             broadcast('workflow:auto_approved', {
-              workflowId: String(workflow._id),
-              candidateId: String(candidate._id),
+              workflowId: String(workflow.id),
+              candidateId: String(candidate.id),
               score: candidateScore,
               threshold
             });
@@ -345,12 +385,12 @@ class HiringWorkflowEngine {
           console.log(`⏳ Action    : Waiting for recruiter manual decision on Dashboard...`);
           console.log('======================================================\n');
           workflow.status = 'paused_approval';
-          await workflow.save();
+          await saveWorkflow(workflow);
 
           // Broadcast human approval checkpoint to all connected WebSocket clients
           broadcast('workflow:paused_approval', {
-            workflowId: String(workflow._id),
-            candidateId: String(candidate._id),
+            workflowId: String(workflow.id),
+            candidateId: String(candidate.id),
             currentState: 'human_approval',
             status: 'paused_approval'
           });
@@ -366,13 +406,13 @@ class HiringWorkflowEngine {
           const result = await this.runWithRetry(
             'interview_agent',
             async () => await InterviewAgent.generateAssessment(candidate.parsed_resume_json, matchResults, job.title),
-            { candidateId: candidate._id },
-            workflow._id
+            { candidateId: candidate.id },
+            workflow.id
           );
 
           // Save interview assessment to candidate metadata or field
           candidate.interview_rubric = result.data.assessment;
-          await candidate.save();
+          await saveCandidate(candidate);
 
           console.log('\n======================================================');
           console.log('🎤 [Agent 5: Interview Agent] COMPLETED WORK');
@@ -398,7 +438,7 @@ class HiringWorkflowEngine {
               return { success: true, templateType, subject: formatted.data.subject };
             },
             { candidateEmail: candidate.email },
-            workflow._id
+            workflow.id
           );
 
           console.log('\n======================================================');
@@ -414,23 +454,23 @@ class HiringWorkflowEngine {
 
       // Mark workflow as completed successfully
       workflow.status = 'success';
-      await workflow.save();
+      await saveWorkflow(workflow);
       broadcast('workflow:completed', {
-        workflowId: String(workflow._id),
-        candidateId: String(candidate._id),
+        workflowId: String(workflow.id),
+        candidateId: String(candidate.id),
         status: 'success'
       });
       console.log('\n🎉 ======================================================');
-      console.log(`🎉 [Workflow ${workflow._id}] ENTIRE MULTI-AGENT PIPELINE FINISHED`);
+      console.log(`🎉 [Workflow ${workflow.id}] ENTIRE MULTI-AGENT PIPELINE FINISHED`);
       console.log('🎉 ======================================================\n');
       return workflow;
     } catch (error) {
-      console.error(`[Workflow ${workflow._id}] Execution failed:`, error.message);
+      console.error(`[Workflow ${workflow.id}] Execution failed:`, error.message);
       workflow.status = 'failed';
-      await workflow.save();
+      await saveWorkflow(workflow);
       broadcast('workflow:failed', {
-        workflowId: String(workflow._id),
-        candidateId: String(candidate._id),
+        workflowId: String(workflow.id),
+        candidateId: String(candidate.id),
         status: 'failed',
         error: error.message
       });
@@ -442,13 +482,15 @@ class HiringWorkflowEngine {
    * Resumes the workflow after human approval decision.
    */
   static async resume(workflowId, decision) {
-    const workflow = await Workflow.findById(workflowId);
+    const wfRes = await pool.query(`SELECT * FROM workflows WHERE id = $1`, [workflowId]);
+    const workflow = wfRes.rows[0];
     if (!workflow) throw new Error('Workflow not found.');
     if (workflow.status !== 'paused_approval') {
       throw new Error(`Cannot resume workflow in status '${workflow.status}'`);
     }
 
-    const candidate = await Candidate.findById(workflow.candidate_id);
+    const candRes = await pool.query(`SELECT * FROM candidates WHERE id = $1`, [workflow.candidate_id]);
+    const candidate = candRes.rows[0];
     if (!candidate) throw new Error('Candidate not found.');
 
     console.log('\n======================================================');
@@ -460,8 +502,8 @@ class HiringWorkflowEngine {
     console.log('======================================================\n');
     
     // Log human approval action
-    await WorkflowLog.create({
-      workflow_id: workflow._id,
+    await createWorkflowLog({
+      workflow_id: workflow.id,
       agent_name: 'human_approval',
       input: { decision },
       output: { success: true },
@@ -470,11 +512,11 @@ class HiringWorkflowEngine {
 
     if (decision === 'reject') {
       candidate.status = 'reject';
-      await candidate.save();
+      await saveCandidate(candidate);
       
       // Explicitly log that interview_agent is skipped due to human rejection
-      await WorkflowLog.create({
-        workflow_id: workflow._id,
+      await createWorkflowLog({
+        workflow_id: workflow.id,
         agent_name: 'interview_agent',
         input: { reason: 'Candidate rejected during human review stage' },
         output: { skipped: true, note: 'Assessment bypassed for rejected candidate' },
@@ -485,20 +527,20 @@ class HiringWorkflowEngine {
       
       // If rejected, skip straight to email_agent to notify rejection
       workflow.current_state = 'email_agent';
-      await workflow.save();
+      await saveWorkflow(workflow);
     } else {
       candidate.status = 'shortlist';
-      await candidate.save();
+      await saveCandidate(candidate);
 
       // Proceed to next node in sequence
       const { workflow: nodeSequence } = specLoader.loadWorkflowSpec();
       const currentIdx = nodeSequence.indexOf('human_approval');
       workflow.current_state = nodeSequence[currentIdx + 1] || 'email_agent';
-      await workflow.save();
+      await saveWorkflow(workflow);
     }
 
     // Trigger execution loop
-    return await this.execute(workflow._id);
+    return await this.execute(workflow.id);
   }
 
   /**
@@ -506,40 +548,43 @@ class HiringWorkflowEngine {
    * Cleans up prior logs or resets candidate fields to ensure fresh screening.
    */
   static async retrigger(candidateId) {
-    const candidate = await Candidate.findById(candidateId);
+    const candRes = await pool.query(`SELECT * FROM candidates WHERE id = $1`, [candidateId]);
+    const candidate = candRes.rows[0];
     if (!candidate) throw new Error('Candidate not found.');
 
-    let workflow = await Workflow.findOne({ candidate_id: candidate._id });
+    const wfRes = await pool.query(`SELECT * FROM workflows WHERE candidate_id = $1`, [candidate.id]);
+    let workflow = wfRes.rows[0];
     if (!workflow) {
-      workflow = await Workflow.create({
-        candidate_id: candidate._id,
-        job_id: candidate.job_id,
-        current_state: 'resume_parser',
-        status: 'running'
-      });
+      const insRes = await pool.query(
+        `INSERT INTO workflows (candidate_id, job_id, current_step, current_state, status)
+         VALUES ($1, $2, 'resume_parser', 'resume_parser', 'running')
+         RETURNING *`,
+        [candidate.id, candidate.job_id]
+      );
+      workflow = insRes.rows[0];
     } else {
       // Clear past logs for clean fresh run
-      await WorkflowLog.deleteMany({ workflow_id: workflow._id });
+      await pool.query(`DELETE FROM workflow_logs WHERE workflow_id = $1`, [workflow.id]);
       workflow.current_state = 'resume_parser';
       workflow.status = 'running';
-      await workflow.save();
+      await saveWorkflow(workflow);
     }
 
     // Reset candidate transient evaluation metrics
     candidate.status = 'pending';
     candidate.interview_rubric = '';
-    await candidate.save();
+    await saveCandidate(candidate);
 
-    console.log(`\n🔄 [Workflow ${workflow._id}] Pipeline Re-trigger Requested for ${candidate.name}`);
+    console.log(`\n🔄 [Workflow ${workflow.id}] Pipeline Re-trigger Requested for ${candidate.name}`);
     broadcast('workflow:retrigger', {
-      workflowId: String(workflow._id),
-      candidateId: String(candidate._id),
+      workflowId: String(workflow.id),
+      candidateId: String(candidate.id),
       status: 'running'
     });
 
     // Execute asynchronously
-    this.execute(workflow._id).catch(err => {
-      console.error(`Background retrigger error for candidate ${candidate._id}:`, err.message);
+    this.execute(workflow.id).catch(err => {
+      console.error(`Background retrigger error for candidate ${candidate.id}:`, err.message);
     });
 
     return workflow;

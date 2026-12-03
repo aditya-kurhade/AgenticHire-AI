@@ -23,7 +23,7 @@ const OverviewTab = ({
   openDashboardTab,
   setShowCreateModal
 }) => {
-  const jobTitle = jobs.find(j => j._id === selectedJobId)?.title;
+  const jobTitle = jobs.find(j => j.id === selectedJobId)?.title;
 
   return (
     <div className="space-y-6">
@@ -94,7 +94,7 @@ const OverviewTab = ({
             <div className="divide-y divide-border/50 flex-1">
               {candidates.slice(0, 5).map((c) => (
                 <div
-                  key={c._id}
+                  key={c.id}
                   className="py-3 flex justify-between items-center gap-3 hover:bg-accent/50 rounded-lg px-2 transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0">

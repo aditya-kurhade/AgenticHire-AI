@@ -1,6 +1,6 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const User = require('../models/User');
+const { pool } = require('../config/db');
 
 // Generate JWT token helper
 const generateToken = (id) => {
@@ -18,33 +18,32 @@ const signup = async (req, res) => {
   const { name, email, password } = req.body;
 
   try {
-    // Check if user already exists
-    const userExists = await User.findOne({ email });
-    if (userExists) {
+    const findQuery = `SELECT * FROM users WHERE email = $1`;
+    const existing = await pool.query(findQuery, [email]);
+    if (existing.rows.length > 0) {
       return res.status(400).json({ success: false, error: 'User already exists' });
     }
 
-    // Hash password
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(password, salt);
 
-    // Create user
-    const user = await User.create({
-      name,
-      email,
-      password: hashedPassword,
-      role: 'recruiter'
-    });
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const insertQuery = `
+      INSERT INTO users (name, email, password, role)
+      VALUES ($1, $2, $3, 'recruiter')
+      RETURNING id, name, email, role
+    `;
+    const result = await pool.query(insertQuery, [name, email, hashedPassword]);
+    const user = result.rows[0];
 
     if (user) {
       return res.status(201).json({
         success: true,
         data: {
-          _id: user._id,
+          id: user.id,
           name: user.name,
           email: user.email,
           role: user.role,
-          token: generateToken(user._id)
+          token: generateToken(user.id)
         }
       });
     } else {
@@ -65,13 +64,14 @@ const login = async (req, res) => {
   const { email, password } = req.body;
 
   try {
-    // Check for user
-    const user = await User.findOne({ email });
+    const findQuery = `SELECT * FROM users WHERE email = $1`;
+    const result = await pool.query(findQuery, [email]);
+    const user = result.rows[0];
+
     if (!user) {
       return res.status(401).json({ success: false, error: 'Invalid credentials' });
     }
 
-    // Compare passwords
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(401).json({ success: false, error: 'Invalid credentials' });
@@ -80,11 +80,11 @@ const login = async (req, res) => {
     return res.status(200).json({
       success: true,
       data: {
-        _id: user._id,
+        id: user.id,
         name: user.name,
         email: user.email,
         role: user.role,
-        token: generateToken(user._id)
+        token: generateToken(user.id)
       }
     });
   } catch (error) {

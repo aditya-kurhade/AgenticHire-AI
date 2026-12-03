@@ -210,9 +210,9 @@ const Dashboard = () => {
         setCandidates(fetchedCandidates);
 
         if (fetchedCandidates.length > 0) {
-          const isCurrentSelectedValid = fetchedCandidates.some(c => c._id === selectedCandidateId);
+          const isCurrentSelectedValid = fetchedCandidates.some(c => c.id === selectedCandidateId);
           if (!isCurrentSelectedValid || !selectedCandidateId) {
-            setSelectedCandidateId(fetchedCandidates[0]._id);
+            setSelectedCandidateId(fetchedCandidates[0].id);
           }
         } else {
           setSelectedCandidateId('');
@@ -277,7 +277,7 @@ const Dashboard = () => {
     console.log(`⚡ [Realtime Dashboard] Event received: ${event}`, data);
 
     // If event belongs to the currently inspected workflow, update state immediately
-    if (selectedWorkflow && data.workflowId === String(selectedWorkflow._id)) {
+    if (selectedWorkflow && data.workflowId === String(selectedWorkflow.id)) {
       if (event === 'workflow:node_start') {
         setSelectedWorkflow(prev => prev ? { ...prev, current_state: data.node, status: 'running' } : prev);
       } else if (event === 'workflow:paused_approval') {
@@ -286,7 +286,7 @@ const Dashboard = () => {
       } else if (event === 'workflow:node_success') {
         if (data.log) {
           setWorkflowLogs(prev => {
-            const exists = prev.some(l => l._id === data.log._id);
+            const exists = prev.some(l => l.id === data.log.id);
             return exists ? prev : [data.log, ...prev];
           });
         }
@@ -332,7 +332,7 @@ const Dashboard = () => {
     try {
       setWorkflowActionLoading(true);
       await api.post('/workflow/approve', {
-        workflowId: selectedWorkflow._id,
+        workflowId: selectedWorkflow.id,
         decision
       });
       setRefreshTrigger(prev => prev + 1);
@@ -348,7 +348,7 @@ const Dashboard = () => {
     try {
       setWorkflowActionLoading(true);
       await api.post('/workflow/retry', {
-        workflowId: selectedWorkflow._id
+        workflowId: selectedWorkflow.id
       });
       setRefreshTrigger(prev => prev + 1);
     } catch (err) {
@@ -385,9 +385,9 @@ const Dashboard = () => {
   const handleToggleJobStatus = async (job) => {
     const nextStatus = job.status === 'inactive' ? 'active' : 'inactive';
     try {
-      const res = await api.put(`/jobs/${job._id}`, { status: nextStatus });
+      const res = await api.put(`/jobs/${job.id}`, { status: nextStatus });
       if (res.data?.success) {
-        setJobs(prev => prev.map(j => j._id === job._id ? { ...j, status: nextStatus } : j));
+        setJobs(prev => prev.map(j => j.id === job.id ? { ...j, status: nextStatus } : j));
       }
     } catch (err) {
       console.error('Failed to toggle job status:', err);
@@ -408,7 +408,7 @@ const Dashboard = () => {
 
     try {
       if (editingJob) {
-        const response = await api.put(`/jobs/${editingJob._id}`, {
+        const response = await api.put(`/jobs/${editingJob.id}`, {
           title: jobTitle,
           description: jobDesc,
           min_experience: Number(jobMinExp),
@@ -763,7 +763,7 @@ const Dashboard = () => {
               >
                 <option value="all">All Openings ({jobs.length})</option>
                 {jobs.map((job) => (
-                  <option key={job._id} value={job._id}>
+                  <option key={job.id} value={job.id}>
                     {job.title}
                   </option>
                 ))}
@@ -1255,7 +1255,7 @@ const Dashboard = () => {
                 {jobs.length > 0 && (
                   <div className="pt-1">
                     <Link
-                      to={`/jobs/${jobs[0]._id}`}
+                      to={`/jobs/${jobs[0].id}`}
                       target="_blank"
                       className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
                     >
@@ -1351,10 +1351,10 @@ const Dashboard = () => {
                 <div className="flex flex-col gap-1">
                   {searchResults.jobs.map((job) => (
                     <button
-                      key={job._id}
+                      key={job.id}
                       type="button"
                       onClick={() => {
-                        openDashboardTab('jobs', job._id);
+                        openDashboardTab('jobs', job.id);
                         setShowSearchOverlay(false);
                       }}
                       className="flex items-center gap-3 p-2.5 hover:bg-accent rounded-lg transition-colors text-left w-full"
@@ -1375,10 +1375,10 @@ const Dashboard = () => {
                 <div className="flex flex-col gap-1">
                   {searchResults.candidates.map((c) => (
                     <button
-                      key={c._id}
+                      key={c.id}
                       type="button"
                       onClick={() => {
-                        setSelectedCandidateId(c._id);
+                        setSelectedCandidateId(c.id);
                         openDashboardTab('candidates');
                         setShowSearchOverlay(false);
                       }}

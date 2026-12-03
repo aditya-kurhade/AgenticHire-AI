@@ -236,7 +236,7 @@ const RagSearchTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }) =>
                 >
                   <option value="all">All Roles ({jobs.length})</option>
                   {jobs.map((job) => (
-                    <option key={job._id} value={job._id}>
+                    <option key={job.id} value={job.id}>
                       {job.title}
                     </option>
                   ))}
@@ -556,7 +556,7 @@ const RagSearchTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }) =>
                             )}
                             {item.payload?.jobId && (
                               <span className="text-[11px] font-medium text-amber-600 bg-amber-500/10 px-2 py-0.5 rounded">
-                                {jobs.find((j) => j._id === item.payload.jobId)?.title || 'Assigned Job'}
+                                {jobs.find((j) => j.id === item.payload.jobId)?.title || 'Assigned Job'}
                               </span>
                             )}
                           </div>

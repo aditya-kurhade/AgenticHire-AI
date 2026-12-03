@@ -1,5 +1,4 @@
-const Candidate = require('../models/Candidate');
-const Workflow = require('../models/Workflow');
+const { pool } = require('../config/db');
 
 /**
  * @desc    Get aggregate recruiter analytics for candidates and workflows
@@ -9,67 +8,62 @@ const Workflow = require('../models/Workflow');
 const getAnalytics = async (req, res) => {
   try {
     const { jobId } = req.query;
-    let candidateQuery = {};
-    let workflowQuery = {};
+    const hasJobFilter = jobId && jobId !== 'all';
 
-    if (jobId && jobId !== 'all') {
-      const matchingWorkflows = await Workflow.find({ job_id: jobId }).select('candidate_id');
-      const candidateIds = matchingWorkflows.map(w => w.candidate_id);
-      candidateQuery = {
-        $or: [
-          { job_id: jobId },
-          { _id: { $in: candidateIds } }
-        ]
-      };
-      workflowQuery = { job_id: jobId };
-    }
+    const candWhere = hasJobFilter ? `WHERE job_id = $1` : ``;
+    const candParams = hasJobFilter ? [jobId] : [];
 
-    const totalCandidates = await Candidate.countDocuments(candidateQuery);
+    const candStatsQuery = `
+      SELECT
+        COUNT(*)::int AS total,
+        COUNT(*) FILTER (WHERE status = 'shortlist')::int AS shortlist,
+        COUNT(*) FILTER (WHERE status = 'hold')::int AS hold,
+        COUNT(*) FILTER (WHERE status = 'reject')::int AS reject,
+        COUNT(*) FILTER (WHERE status = 'pending')::int AS pending,
+        COALESCE(ROUND(AVG(match_score)), 0)::int AS avg_score
+      FROM candidates
+      ${candWhere}
+    `;
+    const candRes = await pool.query(candStatsQuery, candParams);
+    const c = candRes.rows[0];
 
-    // Status counts
-    const shortlistCount = await Candidate.countDocuments({ ...candidateQuery, status: 'shortlist' });
-    const holdCount = await Candidate.countDocuments({ ...candidateQuery, status: 'hold' });
-    const rejectCount = await Candidate.countDocuments({ ...candidateQuery, status: 'reject' });
-    const pendingCount = await Candidate.countDocuments({ ...candidateQuery, status: 'pending' });
+    const wfWhere = hasJobFilter ? `WHERE job_id = $1` : ``;
+    const wfStatsQuery = `
+      SELECT
+        COUNT(*)::int AS total,
+        COUNT(*) FILTER (WHERE status = 'success')::int AS success,
+        COUNT(*) FILTER (WHERE status = 'failed')::int AS failed,
+        COUNT(*) FILTER (WHERE status = 'running')::int AS running,
+        COUNT(*) FILTER (WHERE status = 'paused_approval')::int AS paused
+      FROM workflows
+      ${wfWhere}
+    `;
+    const wfRes = await pool.query(wfStatsQuery, candParams);
+    const w = wfRes.rows[0];
 
-    // Averages
-    const averageScoreResult = await Candidate.aggregate([
-      { $match: { ...candidateQuery, match_score: { $exists: true, $ne: null } } },
-      { $group: { _id: null, avgScore: { $avg: '$match_score' } } }
-    ]);
-    const avgMatchScore = averageScoreResult.length > 0 ? Math.round(averageScoreResult[0].avgScore) : 0;
-
-    // Workflow completion stats
-    const totalWorkflows = await Workflow.countDocuments(workflowQuery);
-    const successWorkflows = await Workflow.countDocuments({ ...workflowQuery, status: 'success' });
-    const failedWorkflows = await Workflow.countDocuments({ ...workflowQuery, status: 'failed' });
-    const runningWorkflows = await Workflow.countDocuments({ ...workflowQuery, status: 'running' });
-    const pausedWorkflows = await Workflow.countDocuments({ ...workflowQuery, status: 'paused_approval' });
-
-    // Calculate rates
-    const shortlistRate = totalCandidates > 0 ? Math.round((shortlistCount / totalCandidates) * 100) : 0;
-    const completionRate = totalWorkflows > 0 ? Math.round((successWorkflows / totalWorkflows) * 100) : 0;
+    const shortlistRate = c.total > 0 ? Math.round((c.shortlist / c.total) * 100) : 0;
+    const completionRate = w.total > 0 ? Math.round((w.success / w.total) * 100) : 0;
 
     return res.status(200).json({
       success: true,
       data: {
-        totalCandidates,
-        avgMatchScore,
+        totalCandidates: c.total,
+        avgMatchScore: c.avg_score,
         rates: {
           shortlist: shortlistRate,
           completion: completionRate
         },
         candidatesByStatus: {
-          shortlist: shortlistCount,
-          hold: holdCount,
-          reject: rejectCount,
-          pending: pendingCount
+          shortlist: c.shortlist,
+          hold: c.hold,
+          reject: c.reject,
+          pending: c.pending
         },
         workflowsByStatus: {
-          success: successWorkflows,
-          failed: failedWorkflows,
-          running: runningWorkflows,
-          paused: pausedWorkflows
+          success: w.success,
+          failed: w.failed,
+          running: w.running,
+          paused: w.paused
         }
       }
     });

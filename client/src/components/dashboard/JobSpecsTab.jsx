@@ -35,7 +35,7 @@ const JobSpecsTab = ({
   const handleToggle = async (job) => {
     if (togglingJobId) return;
     try {
-      setTogglingJobId(job._id);
+      setTogglingJobId(job.id);
       if (onToggleStatus) {
         await onToggleStatus(job);
       }
@@ -94,13 +94,13 @@ const JobSpecsTab = ({
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {jobs.map((job) => {
               const jobCandidates = candidates.filter(c =>
-                (c.job_id?._id || c.job_id) === job._id
+                (c.job_id?.id || c.job_id) === job.id
               );
               const shortlisted = jobCandidates.filter(c => c.status === 'shortlist').length;
 
               return (
                 <article
-                  key={job._id}
+                  key={job.id}
                   className="bg-card border border-border rounded-xl p-5 hover:border-border/80 hover:shadow-sm transition-all duration-200 flex flex-col gap-4 group"
                 >
                   <div className="flex justify-between items-start gap-2">
@@ -166,7 +166,7 @@ const JobSpecsTab = ({
                         variant="secondary"
                         size="sm"
                         className="flex-1 flex items-center justify-center gap-1.5"
-                        onClick={() => openDashboardTab('candidates', job._id)}
+                        onClick={() => openDashboardTab('candidates', job.id)}
                       >
                         <Users className="w-3.5 h-3.5" />
                         Applicants
@@ -175,7 +175,7 @@ const JobSpecsTab = ({
                         variant="outline"
                         size="sm"
                         className="flex-1 flex items-center justify-center gap-1.5"
-                        onClick={() => openDashboardTab('workflows', job._id)}
+                        onClick={() => openDashboardTab('workflows', job.id)}
                       >
                         <GitBranch className="w-3.5 h-3.5" />
                         Pipeline
@@ -196,7 +196,7 @@ const JobSpecsTab = ({
                       <Button
                         variant={job.status === 'inactive' ? 'default' : 'secondary'}
                         size="sm"
-                        disabled={togglingJobId === job._id}
+                        disabled={togglingJobId === job.id}
                         className={`flex-1 flex items-center justify-center gap-1.5 text-xs transition-colors ${
                           job.status === 'inactive'
                             ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
@@ -204,7 +204,7 @@ const JobSpecsTab = ({
                         }`}
                         onClick={() => handleToggle(job)}
                       >
-                        {togglingJobId === job._id ? (
+                        {togglingJobId === job.id ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
                         ) : (
                           <Power className="w-3.5 h-3.5" />
@@ -215,7 +215,7 @@ const JobSpecsTab = ({
 
                     <div className="flex justify-between items-center pt-1 px-0.5">
                       <Link
-                        to={`/jobs/${job._id}`}
+                        to={`/jobs/${job.id}`}
                         target="_blank"
                         className="text-muted-foreground hover:text-foreground text-xs font-medium flex items-center gap-1 transition-colors"
                       >
@@ -225,8 +225,8 @@ const JobSpecsTab = ({
                       <button
                         type="button"
                         onClick={() => {
-                          setSelectedJobId(job._id);
-                          openDashboardTab('overview', job._id);
+                          setSelectedJobId(job.id);
+                          openDashboardTab('overview', job.id);
                         }}
                         className="text-muted-foreground hover:text-primary text-xs font-medium flex items-center gap-0.5 transition-colors"
                       >

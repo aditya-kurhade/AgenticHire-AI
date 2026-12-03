@@ -64,14 +64,14 @@ const CandidatesTab = ({
   const passRate = candidates.length > 0 ? Math.round((shortlisted / candidates.length) * 100) : 0;
 
   // Multi-selection helpers
-  const allFilteredSelected = filteredCandidates.length > 0 && filteredCandidates.every(c => selectedIds.includes(c._id));
-  const someFilteredSelected = filteredCandidates.some(c => selectedIds.includes(c._id)) && !allFilteredSelected;
+  const allFilteredSelected = filteredCandidates.length > 0 && filteredCandidates.every(c => selectedIds.includes(c.id));
+  const someFilteredSelected = filteredCandidates.some(c => selectedIds.includes(c.id)) && !allFilteredSelected;
 
   const toggleSelectAll = () => {
     if (allFilteredSelected) {
       setSelectedIds([]);
     } else {
-      setSelectedIds(filteredCandidates.map(c => c._id));
+      setSelectedIds(filteredCandidates.map(c => c.id));
     }
   };
 
@@ -180,7 +180,7 @@ const CandidatesTab = ({
             >
               <option value="all">All Roles ({jobs.length})</option>
               {jobs.map((job) => (
-                <option key={job._id} value={job._id}>{job.title}</option>
+                <option key={job.id} value={job.id}>{job.title}</option>
               ))}
             </Select>
           </div>
@@ -257,10 +257,10 @@ const CandidatesTab = ({
                 </tr>
               ) : (
                 filteredCandidates.map((c) => {
-                  const isSelected = selectedIds.includes(c._id);
+                  const isSelected = selectedIds.includes(c.id);
                   return (
                   <tr
-                    key={c._id}
+                    key={c.id}
                     className={`transition-colors relative hover:z-20 ${
                       isSelected ? 'bg-primary/5 hover:bg-primary/10' : 'hover:bg-accent/40'
                     }`}
@@ -269,7 +269,7 @@ const CandidatesTab = ({
                       <input
                         type="checkbox"
                         checked={isSelected}
-                        onChange={() => toggleSelectOne(c._id)}
+                        onChange={() => toggleSelectOne(c.id)}
                         aria-label={`Select ${c.name}`}
                         className="w-4 h-4 rounded border-border text-primary focus:ring-primary cursor-pointer accent-primary"
                       />
@@ -387,7 +387,7 @@ const CandidatesTab = ({
                           variant="secondary"
                           className="flex items-center gap-1 text-xs"
                           onClick={() => {
-                            setSelectedCandidateId(c._id);
+                            setSelectedCandidateId(c.id);
                             openDashboardTab('workflows');
                           }}
                         >
@@ -420,10 +420,10 @@ const CandidatesTab = ({
           />
         ) : (
           filteredCandidates.map((c) => {
-            const isSelected = selectedIds.includes(c._id);
+            const isSelected = selectedIds.includes(c.id);
             return (
             <div
-              key={c._id}
+              key={c.id}
               className={`bg-card border rounded-xl p-4 shadow-xs transition-colors ${
                 isSelected ? 'border-primary/50 bg-primary/5' : 'border-border'
               }`}
@@ -433,7 +433,7 @@ const CandidatesTab = ({
                   <input
                     type="checkbox"
                     checked={isSelected}
-                    onChange={() => toggleSelectOne(c._id)}
+                    onChange={() => toggleSelectOne(c.id)}
                     aria-label={`Select ${c.name}`}
                     className="w-4 h-4 rounded border-border text-primary focus:ring-primary cursor-pointer accent-primary shrink-0"
                   />
@@ -480,7 +480,7 @@ const CandidatesTab = ({
                     variant="secondary"
                     className="h-7 text-xs"
                     onClick={() => {
-                      setSelectedCandidateId(c._id);
+                      setSelectedCandidateId(c.id);
                       openDashboardTab('workflows');
                     }}
                   >
