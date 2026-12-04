@@ -34,7 +34,7 @@ export const LeetCodeScoreTooltip = ({ metrics, dsaScore, username }) => {
             <LeetCodeIcon className="w-3 h-3" />
           </div>
           <span className="font-semibold text-foreground truncate">
-            {username ? `@${username}` : 'LeetCode MCP Protocol'}
+            {username ? `@${username}` : 'LeetCode DSA Evaluation'}
           </span>
         </div>
         <span className="font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded text-[11px] tabular-nums">

@@ -172,33 +172,26 @@ const RagSearchTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }) =>
       {/* Standardized PageHeader */}
       <PageHeader
         title="RAG Vector Search"
-        category="Semantic Retrieval & LLM Generation"
+        category="AI Knowledge Search"
         icon={BrainCircuit}
-        badge={
-          <Badge variant="outline" className="flex items-center gap-1.5 bg-primary/10 text-primary border-primary/20 text-xs py-0.5">
-            <Sparkles className="w-3.5 h-3.5 text-primary" />
-            OpenRouter • Llama 3.3 70B
-          </Badge>
-        }
-        description="Full Retrieval-Augmented Generation: semantic vector search over Qdrant 384-d embeddings with live grounded synthesis via OpenRouter."
+        description="Search across candidate resumes and hiring policies with instant AI answers."
       />
 
       {/* 2-Column Split Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left Column: Filter & Search Parameters Rail */}
-        <aside className="lg:col-span-4 space-y-4">
+        {/* Left Column: Clean Compact Filters */}
+        <aside className="lg:col-span-4">
           <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-border/60">
+            <div className="flex items-center justify-between pb-2.5 border-b border-border/60">
               <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                 <Filter className="w-3.5 h-3.5 text-primary" />
-                Retrieval Parameters
+                Filters
               </span>
-              <span className="text-[10px] text-muted-foreground font-mono">Cosine L2</span>
             </div>
 
             {/* Target Collection Segmented Toggle */}
             <div>
-              <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1.5">Target Collection</label>
+              <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1.5">Search In</label>
               <div className="grid grid-cols-2 gap-1 p-1 bg-secondary/60 rounded-lg border border-border">
                 <button
                   type="button"
@@ -247,7 +240,7 @@ const RagSearchTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }) =>
             {/* Similarity Slider */}
             <div>
               <div className="flex justify-between items-center mb-1.5">
-                <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Min Similarity</label>
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Min Match</label>
                 <span className="text-xs font-bold text-primary tabular-nums bg-primary/10 px-2 py-0.5 rounded">
                   {Math.round(minSimilarity * 100)}%
                 </span>
@@ -265,89 +258,52 @@ const RagSearchTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }) =>
 
             {/* Top K */}
             <div>
-              <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1.5">Result Limit</label>
+              <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1.5">Results</label>
               <Select
                 size="sm"
                 value={topK}
                 onChange={(e) => setTopK(Number(e.target.value))}
               >
-                <option value="3">Top 3 matches</option>
-                <option value="5">Top 5 matches</option>
-                <option value="8">Top 8 matches</option>
-                <option value="10">Top 10 matches</option>
+                <option value="3">Top 3</option>
+                <option value="5">Top 5</option>
+                <option value="8">Top 8</option>
+                <option value="10">Top 10</option>
               </Select>
             </div>
-          </div>
 
-          {/* OpenRouter LLM Generation Card */}
-          <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-3.5">
-            <div className="flex items-center justify-between pb-2 border-b border-border/60">
-              <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                <Bot className="w-3.5 h-3.5 text-primary" />
-                OpenRouter Synthesis
-              </span>
-              <button
-                type="button"
-                onClick={() => setEnableLLM(!enableLLM)}
-                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                  enableLLM ? 'bg-primary' : 'bg-secondary'
-                }`}
-              >
-                <span
-                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out ${
-                    enableLLM ? 'translate-x-4' : 'translate-x-0'
+            {/* AI Summary Toggle */}
+            <div className="pt-3 border-t border-border/60 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-primary" />
+                  AI Summary
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setEnableLLM(!enableLLM)}
+                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                    enableLLM ? 'bg-primary' : 'bg-secondary'
                   }`}
-                />
-              </button>
-            </div>
-
-            {enableLLM ? (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between text-[11px] bg-secondary/40 p-2 rounded-lg border border-border/60">
-                  <span className="text-muted-foreground flex items-center gap-1">
-                    <Zap className="w-3 h-3 text-amber-500" />
-                    Model:
-                  </span>
-                  <span className="font-mono text-foreground font-semibold">Llama 3.3 70B</span>
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1.5">Synthesis Mode</label>
-                  <Select
-                    size="sm"
-                    value={analysisStyle}
-                    onChange={(e) => setAnalysisStyle(e.target.value)}
-                  >
-                    <option value="comprehensive">Comprehensive RAG Audit</option>
-                    <option value="gap_analysis">Technical Gap Analysis</option>
-                    <option value="interview_questions">Interview Verification Probes</option>
-                  </Select>
-                </div>
-
-                <p className="text-[10px] text-muted-foreground leading-relaxed">
-                  Synthesizes retrieved vector chunks into an executive briefing with inline citations (<code className="text-primary font-mono">[Item 1]</code>).
-                </p>
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-card shadow-sm ring-0 transition duration-200 ease-in-out ${
+                      enableLLM ? 'translate-x-4' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
               </div>
-            ) : (
-              <p className="text-[11px] text-muted-foreground">
-                LLM synthesis disabled. Search will return raw semantic vector snippets only.
-              </p>
-            )}
-          </div>
 
-          {/* Compact Vector Engine Stats */}
-          <div className="bg-secondary/40 border border-border rounded-xl p-3.5 space-y-2 text-xs">
-            <div className="flex justify-between items-center text-muted-foreground">
-              <span>Vector Store</span>
-              <span className="font-semibold text-foreground">Qdrant Cloud</span>
-            </div>
-            <div className="flex justify-between items-center text-muted-foreground">
-              <span>Dense Embedder</span>
-              <span className="font-mono text-foreground text-[11px]">bge-small-en (384-d)</span>
-            </div>
-            <div className="flex justify-between items-center text-muted-foreground">
-              <span>LLM Engine</span>
-              <span className="font-semibold text-primary">OpenRouter Cloud</span>
+              {enableLLM && (
+                <Select
+                  size="sm"
+                  value={analysisStyle}
+                  onChange={(e) => setAnalysisStyle(e.target.value)}
+                >
+                  <option value="comprehensive">Summary & Key Points</option>
+                  <option value="gap_analysis">Gap Analysis</option>
+                  <option value="interview_questions">Interview Questions</option>
+                </Select>
+              )}
             </div>
           </div>
         </aside>
@@ -411,7 +367,7 @@ const RagSearchTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }) =>
                 <div className="space-y-0.5">
                   <h4 className="text-sm font-semibold text-foreground">Executing Full RAG Pipeline...</h4>
                   <p className="text-xs text-muted-foreground">
-                    1. Retrieving semantic vector chunks from Qdrant Cloud • 2. Dispatching prompt to OpenRouter Cloud (Llama 3.3 70B)...
+                    1. Retrieving relevant context • 2. Generating grounded AI synthesis...
                   </p>
                 </div>
               </div>
@@ -439,7 +395,7 @@ const RagSearchTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }) =>
                     <div className="flex items-center gap-2">
                       <h3 className="text-sm font-bold text-foreground">Grounded AI Synthesis</h3>
                       <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/30 py-0.5">
-                        OpenRouter • Llama 3.3 70B
+                        AI Synthesis • Cloud LLM
                       </Badge>
                     </div>
                     <p className="text-[11px] text-muted-foreground">
@@ -484,7 +440,7 @@ const RagSearchTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }) =>
               <div className="pt-2 border-t border-border/60 flex items-center justify-between text-[11px] text-muted-foreground">
                 <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  Grounding Verified: Zero Hallucination Protocol
+                  Grounding Verified: Source-Cited Synthesis
                 </span>
                 <button
                   type="button"
@@ -526,8 +482,8 @@ const RagSearchTab = ({ jobs = [], selectedJobId = 'all', setSelectedJobId }) =>
               {searchResults.length === 0 ? (
                 <EmptyState
                   icon={Search}
-                  title="No vector results yet"
-                  description="Type a question or query above to retrieve grounded context and generate AI synthesis via OpenRouter."
+                  title="No results yet"
+                  description="Enter a query above or click a suggestion to search."
                   className="py-12"
                 />
               ) : showSources ? (

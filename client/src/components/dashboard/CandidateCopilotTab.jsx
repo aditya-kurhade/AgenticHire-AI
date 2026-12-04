@@ -247,7 +247,7 @@ const CandidateCopilotTab = ({ candidates = [], jobs = [], onCandidateUpdated })
               </span>
             </div>
             <p className="text-[11px] text-muted-foreground hidden sm:block">
-              Single-candidate live interview HUD with synchronized telemetry
+              Single-candidate live interview assistant with synchronized insights
             </p>
           </div>
         </div>
@@ -507,7 +507,7 @@ const CandidateCopilotTab = ({ candidates = [], jobs = [], onCandidateUpdated })
                             @{candidate.github_username || 'candidate'}
                           </span>
                           <span className="text-[10px] text-muted-foreground block truncate">
-                            GitHub MCP • Code Intelligence
+                            GitHub • Code Intelligence
                           </span>
                         </div>
                       </div>
@@ -607,7 +607,7 @@ const CandidateCopilotTab = ({ candidates = [], jobs = [], onCandidateUpdated })
                     </p>
                   </div>
                   <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-secondary text-muted-foreground border border-border">
-                    Code MCP Evaluation Skipped
+                    GitHub Code Evaluation Skipped
                   </span>
                 </div>
               )}
@@ -629,7 +629,7 @@ const CandidateCopilotTab = ({ candidates = [], jobs = [], onCandidateUpdated })
                             @{candidate.leetcode_username || 'candidate'}
                           </span>
                           <span className="text-[10px] text-muted-foreground block truncate">
-                            LeetCode MCP • Algorithmic Verification
+                            LeetCode • Algorithmic Verification
                           </span>
                         </div>
                       </div>
@@ -721,7 +721,7 @@ const CandidateCopilotTab = ({ candidates = [], jobs = [], onCandidateUpdated })
                     </p>
                   </div>
                   <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-secondary text-muted-foreground border border-border">
-                    Algorithmic MCP Evaluation Skipped
+                    LeetCode DSA Evaluation Skipped
                   </span>
                 </div>
               )}
@@ -848,7 +848,7 @@ const CandidateCopilotTab = ({ candidates = [], jobs = [], onCandidateUpdated })
 
               <div className="pt-2.5 mt-3 border-t border-border/70 flex items-center justify-between text-xs text-muted-foreground">
                 <span className="text-[11px]">Audit Source</span>
-                <span className="text-foreground font-mono text-[10px]">Verified Candidate ID: {candidate.id.slice(-6)}</span>
+                <span className="text-foreground font-mono text-[10px]">Verified Candidate ID: {String(candidate.id).slice(-6)}</span>
               </div>
             </div>
 

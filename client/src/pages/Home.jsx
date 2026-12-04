@@ -62,8 +62,8 @@ const Home = () => {
         
         <nav className="hidden md:flex items-center space-x-6">
           <a className="text-muted-foreground hover:text-foreground transition-colors font-medium text-xs" href="#agents">6-Agent Engine</a>
-          <a className="text-muted-foreground hover:text-foreground transition-colors font-medium text-xs" href="#github-mcp">GitHub MCP</a>
-          <a className="text-muted-foreground hover:text-foreground transition-colors font-medium text-xs text-amber-600 dark:text-amber-400 font-semibold" href="#leetcode-mcp">LeetCode MCP</a>
+          <a className="text-muted-foreground hover:text-foreground transition-colors font-medium text-xs" href="#github-mcp">GitHub Analysis</a>
+          <a className="text-muted-foreground hover:text-foreground transition-colors font-medium text-xs text-amber-600 dark:text-amber-400 font-semibold" href="#leetcode-mcp">LeetCode DSA</a>
           <a className="text-muted-foreground hover:text-foreground transition-colors font-medium text-xs text-primary font-semibold" href="#interview-copilot">Interview Copilot</a>
           <a className="text-muted-foreground hover:text-foreground transition-colors font-medium text-xs" href="#knowledge-base">Knowledge Base</a>
           <a className="text-muted-foreground hover:text-foreground transition-colors font-medium text-xs" href="#analytics">Analytics</a>
@@ -110,7 +110,7 @@ const Home = () => {
           <div className="max-w-5xl mx-auto relative z-10 text-center space-y-6">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary/80 border border-border text-foreground text-xs font-medium shadow-2xs">
               <span className="flex h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>AgenticHire 2.0 • Autonomous Multi-Agent OS & Live Copilot</span>
+              <span>Autonomous Multi-Agent OS & Live Copilot</span>
             </div>
 
             <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-foreground max-w-4xl mx-auto leading-[1.12]">
@@ -118,7 +118,7 @@ const Home = () => {
             </h1>
 
             <p className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-              Orchestrate PDF parsing, vector search, <strong>company knowledge base RAG</strong>, empirical <strong>GitHub & LeetCode MCP verification</strong>, live <strong>Interview Copilot HUD</strong>, and deep funnel analytics.
+              Orchestrate PDF parsing, semantic search, <strong>company knowledge base</strong>, empirical <strong>GitHub & LeetCode verification</strong>, live <strong>Interview Copilot</strong>, and deep funnel analytics.
             </p>
 
             <div className="flex flex-wrap gap-3 pt-2 justify-center">
@@ -148,11 +148,11 @@ const Home = () => {
                     <span className="w-3 h-3 rounded-full bg-red-500/80" />
                     <span className="w-3 h-3 rounded-full bg-amber-500/80" />
                     <span className="w-3 h-3 rounded-full bg-emerald-500/80" />
-                    <span className="text-xs text-muted-foreground font-mono ml-2">agentic-recruiter-runtime.mcp</span>
+                    <span className="text-xs text-muted-foreground font-mono ml-2">agentichire-pipeline</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px]">
-                      Live Telemetry • Tri-Score Engine Active
+                      Live Activity • Tri-Score Engine Active
                     </Badge>
                   </div>
                 </div>
@@ -173,7 +173,7 @@ const Home = () => {
                       <Database className="w-3.5 h-3.5 text-blue-500" />
                     </div>
                     <p className="text-xs font-semibold text-foreground">Embedding Agent</p>
-                    <span className="text-[11px] text-blue-600 font-medium">Qdrant Vectors</span>
+                    <span className="text-[11px] text-blue-600 font-medium">Semantic Index</span>
                   </div>
 
                   <div className="p-3 rounded-xl bg-secondary/40 border border-border">
@@ -271,12 +271,12 @@ const Home = () => {
                     <p className="text-xs text-blue-600 font-medium mt-0.5">Vector Knowledge Ingestion</p>
                   </div>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    Transforms parsed candidate profile text into 384-dimensional dense vectors using modern sentence transformers, indexable directly into Qdrant Cloud.
+                    Transforms parsed candidate profile text into semantic embeddings for fast, accurate matching against job requirements and company rubrics.
                   </p>
                 </div>
                 <div className="pt-4 mt-6 border-t border-border/60 flex items-center justify-between text-[11px] text-muted-foreground">
                   <span>Vector DB:</span>
-                  <span className="font-mono text-foreground font-medium">Qdrant Cloud HNSW</span>
+                  <span className="font-mono text-foreground font-medium">Semantic Search Engine</span>
                 </div>
               </div>
 
@@ -291,7 +291,7 @@ const Home = () => {
                   </div>
                   <div>
                     <h3 className="text-base font-semibold text-foreground">Matching Agent</h3>
-                    <p className="text-xs text-indigo-600 font-medium mt-0.5">Dual MCP + RAG Scoring</p>
+                    <p className="text-xs text-indigo-600 font-medium mt-0.5">GitHub + LeetCode + Rubric Scoring</p>
                   </div>
                   <p className="text-xs text-muted-foreground leading-relaxed">
                     Performs semantic cosine similarity against company hiring rubrics, while simultaneously executing GitHub code verification and LeetCode algorithmic benchmarks.
@@ -382,17 +382,17 @@ const Home = () => {
               <div className="space-y-2 max-w-xl text-left">
                 <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider">
                   <LeetCodeIcon className="w-3.5 h-3.5" loopColor="text-amber-600 dark:text-amber-400" />
-                  Model Context Protocol (MCP) Add-on
+                  Algorithmic Skill Verification
                 </div>
                 <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                   Empirical LeetCode DSA Evaluation
                 </h2>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Screen candidates on real algorithmic problem-solving ability before ever stepping into an interview. The LeetCode MCP Connector analyzes problem volumes, Easy/Medium/Hard distribution, contest ratings, and submission accuracy.
+                  Screen candidates on real algorithmic problem-solving ability before ever stepping into an interview. Our LeetCode analyzer evaluates problem volumes, Easy/Medium/Hard distribution, contest ratings, and submission accuracy.
                 </p>
               </div>
               <Badge variant="outline" className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 text-xs px-3 py-1 font-mono">
-                MCP Protocol: Algorithmic Verification
+                Automated Algorithmic Verification
               </Badge>
             </div>
 
@@ -407,7 +407,7 @@ const Home = () => {
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-sm text-foreground">LeetCode MCP Protocol</span>
+                        <span className="font-semibold text-sm text-foreground">LeetCode Verification</span>
                         <span className="text-[10px] bg-amber-500/10 border border-amber-500/30 px-1.5 py-0.2 rounded font-mono text-amber-700 dark:text-amber-300">@candidate-profile</span>
                       </div>
                       <p className="text-xs text-muted-foreground">Automated multi-factor algorithmic audit</p>
@@ -482,7 +482,7 @@ const Home = () => {
                     Real Algorithmic Competency Verification
                   </h3>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    Verify a candidate's actual mastery of Data Structures & Algorithms (graphs, trees, DP, two pointers) through live public LeetCode telemetry.
+                    Verify a candidate's actual mastery of Data Structures & Algorithms (graphs, trees, DP, two pointers) through live public LeetCode profile data.
                   </p>
                 </div>
 
@@ -523,11 +523,11 @@ const Home = () => {
                   Empirical GitHub Verification Add-on
                 </h2>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Resumes can exaggerate tech stacks, but commit histories don't lie. The Matching Agent runs an automated GitHub MCP add-on to evaluate real code quality, testing habits, and commit patterns directly from public repositories.
+                  Resumes can exaggerate tech stacks, but commit histories don't lie. The Matching Agent runs an automated GitHub check to evaluate real code quality, testing habits, and commit patterns directly from public repositories.
                 </p>
               </div>
               <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 text-xs px-3 py-1 font-mono">
-                Standard: Model Context Protocol
+                Automated Codebase Verification
               </Badge>
             </div>
 
@@ -544,7 +544,7 @@ const Home = () => {
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-sm text-foreground">GitHub MCP Protocol</span>
+                        <span className="font-semibold text-sm text-foreground">GitHub Code Verification</span>
                         <span className="text-[10px] bg-secondary border border-border px-1.5 py-0.2 rounded font-mono text-muted-foreground">@candidate-profile</span>
                       </div>
                       <p className="text-xs text-muted-foreground">Automated multi-factor repository audit</p>
@@ -603,7 +603,7 @@ const Home = () => {
                     Bypasses Resume Fluff & Keyword Stuffing
                   </h3>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    Candidates often claim technologies on resumes after writing a single tutorial. The MCP protocol inspects genuine line changes, AST structures, and dependency manifests.
+                    Candidates often claim technologies on resumes after writing a single tutorial. Our analyzer inspects genuine line changes, code structure, and dependency manifests.
                   </p>
                 </div>
 
@@ -641,7 +641,7 @@ const Home = () => {
                   Live Interviewer Cockpit
                 </div>
                 <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-                  Interview Copilot & Live Analysis HUD
+                  Interview Copilot & Live Analysis
                 </h2>
                 <p className="text-sm text-muted-foreground leading-relaxed">
                   During an active interview, recruiters no longer need to scramble across multiple tabs or links. The Interview Copilot centralizes contact info, GitHub code scores, LeetCode DSA performance, categorized tech stacks, and live question banks into a single cockpit.
@@ -790,7 +790,7 @@ const Home = () => {
                 <div className="w-9 h-9 rounded-lg bg-blue-500/10 text-blue-600 flex items-center justify-center">
                   <Database className="w-4 h-4" />
                 </div>
-                <h3 className="text-base font-semibold text-foreground">Qdrant Policy Chunking</h3>
+                <h3 className="text-base font-semibold text-foreground">Smart Policy Indexing</h3>
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   Guidelines are chunked into dense vector embeddings. During screening, candidate resumes are cross-referenced with your company guidelines using semantic search.
                 </p>
@@ -869,7 +869,7 @@ const Home = () => {
                   <h3 className="text-sm font-semibold text-foreground">Empirical Code & DSA Distribution</h3>
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Compare candidate GitHub MCP coding scores and LeetCode DSA mastery side-by-side with resume claims, ensuring you only advance candidates with proven engineering capability.
+                  Compare candidate GitHub coding scores and LeetCode DSA mastery side-by-side with resume claims, ensuring you only advance candidates with proven engineering capability.
                 </p>
               </div>
             </div>
@@ -987,7 +987,7 @@ const Home = () => {
                 </div>
                 <h3 className="text-base font-semibold text-foreground">Inspect AI Workflows</h3>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Switch to <strong>AI Workflows</strong> to watch live telemetry, inspect GitHub Code & LeetCode DSA scores, and verify agent checkpoints.
+                  Switch to <strong>AI Workflows</strong> to watch live progress, inspect GitHub Code & LeetCode DSA scores, and verify agent checkpoints.
                 </p>
               </div>
 
@@ -1028,8 +1028,8 @@ const Home = () => {
                   <ul className="space-y-2.5 text-xs text-muted-foreground">
                     <li className="flex items-center gap-2 text-foreground font-medium"><Check className="w-3.5 h-3.5 text-primary" /> 5 Active Job Specs</li>
                     <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-primary" /> Unlimited PDF Resume Ingest</li>
-                    <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-primary" /> Qdrant Vector Indexing</li>
-                    <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-primary" /> GitHub + LeetCode MCP Checks</li>
+                    <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-primary" /> Semantic Knowledge Indexing</li>
+                    <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-primary" /> GitHub + LeetCode Verification</li>
                   </ul>
                 </div>
                 <Button variant="outline" className="w-full text-xs" onClick={() => navigate('/signup')}>
@@ -1053,7 +1053,7 @@ const Home = () => {
                   <ul className="space-y-2.5 text-xs text-muted-foreground">
                     <li className="flex items-center gap-2 text-foreground font-medium"><Check className="w-3.5 h-3.5 text-primary" /> 25 Active Job Specs</li>
                     <li className="flex items-center gap-2 text-foreground font-medium"><Check className="w-3.5 h-3.5 text-primary" /> Full Multi-Agent Squad</li>
-                    <li className="flex items-center gap-2 text-foreground font-medium"><Check className="w-3.5 h-3.5 text-primary" /> Live Interview Copilot HUD</li>
+                    <li className="flex items-center gap-2 text-foreground font-medium"><Check className="w-3.5 h-3.5 text-primary" /> Live Interview Copilot</li>
                     <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-primary" /> Company Knowledge Base RAG</li>
                     <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-primary" /> Automated Email Updates Engine</li>
                     <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-primary" /> Deep Funnel Analytics Dashboard</li>
@@ -1075,7 +1075,7 @@ const Home = () => {
                   </div>
                   <ul className="space-y-2.5 text-xs text-muted-foreground">
                     <li className="flex items-center gap-2 text-foreground font-medium"><Check className="w-3.5 h-3.5 text-primary" /> Unlimited Job Specs & Portals</li>
-                    <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-primary" /> Dedicated On-Premises Ollama</li>
+                    <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-primary" /> Dedicated On-Premises AI</li>
                     <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-primary" /> Custom Organizational RAG Policies</li>
                     <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-primary" /> Full Interview Copilot Customization</li>
                     <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-primary" /> 99.9% Uptime SLA & Dedicated Support</li>
@@ -1120,7 +1120,7 @@ const Home = () => {
           <div className="flex gap-6 flex-wrap">
             <Link to="/login" className="hover:text-foreground transition-colors">Sign In</Link>
             <Link to="/signup" className="hover:text-foreground transition-colors">Sign Up</Link>
-            <a href="#leetcode-mcp" className="hover:text-foreground transition-colors">LeetCode MCP</a>
+            <a href="#leetcode-mcp" className="hover:text-foreground transition-colors">LeetCode DSA</a>
             <a href="#interview-copilot" className="hover:text-foreground transition-colors">Interview Copilot</a>
             <a href="#knowledge-base" className="hover:text-foreground transition-colors">Knowledge Base</a>
             <a href="#analytics" className="hover:text-foreground transition-colors">Analytics</a>

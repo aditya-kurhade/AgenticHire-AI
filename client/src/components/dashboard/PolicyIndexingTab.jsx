@@ -186,7 +186,7 @@ const PolicyIndexingTab = ({ jobs = [] }) => {
       });
 
       if (res.data?.success) {
-        setActionSuccess(`Policy "${editTitle}" updated and automatically re-indexed in Qdrant.`);
+        setActionSuccess(`Policy "${editTitle}" updated and automatically re-indexed.`);
         await fetchPolicies();
         closeEditModal();
         setTimeout(() => setActionSuccess(''), 4000);
@@ -200,7 +200,7 @@ const PolicyIndexingTab = ({ jobs = [] }) => {
   };
 
   const handleDeletePolicy = async (documentId, title) => {
-    if (!window.confirm(`Are you sure you want to delete "${title}"? This removes the vector embeddings from Qdrant and knowledge base records.`)) {
+    if (!window.confirm(`Are you sure you want to delete "${title}"? This removes it from the semantic search index and database.`)) {
       return;
     }
     setDeletingDocId(documentId);
@@ -285,10 +285,10 @@ const PolicyIndexingTab = ({ jobs = [] }) => {
         badge={
           <Badge variant="outline" className="flex items-center gap-1.5 bg-primary/10 text-primary border-primary/20 text-xs py-0.5">
             <Database className="w-3.5 h-3.5" />
-            Qdrant Cloud • 384-d
+            Semantic Index • Active
           </Badge>
         }
-        description="Manage, index, and calibrate organizational hiring rubrics and compliance standards into Qdrant Cloud."
+        description="Manage, index, and calibrate organizational hiring rubrics and compliance standards."
         actions={
           <div className="flex items-center p-1 bg-secondary/80 rounded-xl border border-border shadow-2xs">
             <button
@@ -467,7 +467,7 @@ const PolicyIndexingTab = ({ jobs = [] }) => {
           {isLoadingPolicies ? (
             <div className="py-16 text-center text-xs text-muted-foreground bg-card border border-border rounded-xl flex items-center justify-center gap-2">
               <RefreshCw className="w-4 h-4 animate-spin text-primary" />
-              Loading indexed hiring policies from Qdrant...
+              Loading indexed hiring policies...
             </div>
           ) : policiesError ? (
             <div className="p-4 bg-destructive/10 border border-destructive/20 text-destructive text-xs rounded-xl flex items-center gap-2">
@@ -478,7 +478,7 @@ const PolicyIndexingTab = ({ jobs = [] }) => {
             <EmptyState
               icon={BookOpen}
               title="No hiring policies indexed yet"
-              description="Upload internal evaluation rubrics, standards, or role criteria into Qdrant to power semantic RAG matching."
+              description="Upload internal evaluation rubrics, standards, or role criteria to power semantic matching."
               actionLabel="Add First Policy"
               onAction={() => setActiveSubTab('add')}
               className="py-16"
@@ -587,7 +587,7 @@ const PolicyIndexingTab = ({ jobs = [] }) => {
                             disabled={isReindexing || isDeleting}
                             onClick={() => handleReindexPolicy(policy.documentId, policy.title)}
                             className="p-1.5 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-lg transition-colors"
-                            title="Re-index into Qdrant"
+                            title="Re-index policy"
                           >
                             <RefreshCw className={`w-3.5 h-3.5 ${isReindexing ? 'animate-spin text-primary' : ''}`} />
                           </button>
@@ -620,7 +620,7 @@ const PolicyIndexingTab = ({ jobs = [] }) => {
                 Vector Ingestion Info
               </div>
               <p className="leading-relaxed">
-                When you index a policy, the text is split into semantic paragraphs, embedded via <code className="text-foreground font-mono">bge-small-en</code> (384-d vectors), and saved in Qdrant.
+                When you index a policy, the text is split into semantic paragraphs, embedded, and saved in the semantic search index.
               </p>
               <p className="leading-relaxed">
                 The <span className="font-semibold text-foreground">AI Matching Agent</span> references these policies during automated applicant screening to verify compliance and minimum qualifications.
@@ -848,7 +848,7 @@ const PolicyIndexingTab = ({ jobs = [] }) => {
                     Policy Content / Rubric Text *
                   </label>
                   <span className="text-[11px] text-muted-foreground">
-                    Saving automatically recalculates semantic chunks & vectors in Qdrant
+                    Saving automatically updates the semantic search index
                   </span>
                 </div>
                 <textarea

@@ -941,7 +941,7 @@ const Dashboard = () => {
                 <div className="space-y-6">
                   <PageHeader
                     title="Support & Diagnostics"
-                    category="System Telemetry"
+                    category="System Status"
                     icon={Activity}
                     description="System health, integration connectivity, and agent runtime configuration."
                   />
@@ -957,8 +957,8 @@ const Dashboard = () => {
                       <div className="space-y-3 text-sm">
                         {[
                           { label: 'API Server', value: 'Online', ok: true },
-                          { label: 'Database (MongoDB)', value: 'Connected', ok: true },
-                          { label: 'Vector DB (Qdrant)', value: 'Active / Fallback', ok: true },
+                          { label: 'Database (PostgreSQL)', value: 'Connected', ok: true },
+                          { label: 'Semantic Search DB', value: 'Active / Fallback', ok: true },
                           {
                             label: 'Local Ollama',
                             value: llmSettings.ollamaStatus?.online ? `Online (${llmSettings.ollamaModel})` : 'Offline / Standby',
@@ -1279,9 +1279,9 @@ const Dashboard = () => {
                 </p>
                 <ul className="text-[11px] text-muted-foreground space-y-0.5 list-disc list-inside mt-1">
                   <li><span className="text-foreground font-medium">Agent 1:</span> PDF Resume Parsing</li>
-                  <li><span className="text-foreground font-medium">Agent 2:</span> Vector Embeddings (Qdrant)</li>
+                  <li><span className="text-foreground font-medium">Agent 2:</span> Semantic Embeddings</li>
                   <li><span className="text-foreground font-medium">Agent 3:</span> Semantic RAG Matching & Skill Gap Analysis</li>
-                  <li><span className="text-foreground font-medium">Agent 4:</span> Empirical GitHub Verification (MCP Protocol)</li>
+                  <li><span className="text-foreground font-medium">Agent 4:</span> Empirical GitHub Verification</li>
                   <li><span className="text-foreground font-medium">Agent 5:</span> Tailored Technical Interview Rubric</li>
                 </ul>
                 <div className="pt-1.5">

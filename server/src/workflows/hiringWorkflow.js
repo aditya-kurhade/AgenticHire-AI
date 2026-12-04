@@ -20,7 +20,7 @@ async function saveCandidate(c) {
       JSON.stringify(c.parsed_resume_json || {}),
       c.match_score || 0,
       c.coding_score ?? null,
-      c.leetcode_score ?? null,
+      c.dsa_score ?? c.leetcode_score ?? null,
       JSON.stringify(c.matched_skills || []),
       JSON.stringify(c.missing_skills || []),
       c.ai_summary || '',

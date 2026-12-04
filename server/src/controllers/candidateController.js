@@ -114,7 +114,7 @@ const getCandidates = async (req, res) => {
     const hasFilter = jobId && jobId !== 'all';
 
     const query = `
-      SELECT c.*,
+      SELECT c.*, c.leetcode_score AS dsa_score,
         json_build_object(
           'id', j.id,
           'title', j.title,
@@ -148,7 +148,7 @@ const getCandidates = async (req, res) => {
 const getCandidateById = async (req, res) => {
   try {
     const query = `
-      SELECT c.*,
+      SELECT c.*, c.leetcode_score AS dsa_score,
         json_build_object(
           'id', j.id,
           'title', j.title,

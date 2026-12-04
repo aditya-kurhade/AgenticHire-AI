@@ -197,7 +197,7 @@ export default function WorkflowsTab({
             <div className="bg-card border border-border px-3 py-1.5 rounded-lg shadow-xs hidden sm:block">
               <span className="text-[10px] uppercase font-semibold text-muted-foreground block leading-tight">Checkpointer</span>
               <span className="text-primary text-xs font-semibold flex items-center gap-1 mt-0.5">
-                <Database className="w-3.5 h-3.5" /> MongoDB
+                <Database className="w-3.5 h-3.5" /> PostgreSQL
               </span>
             </div>
           </div>
@@ -331,7 +331,7 @@ export default function WorkflowsTab({
               <div className="relative bg-secondary/30 rounded-xl p-4 border border-border flex flex-col gap-3">
                 {[
                   { key: 'resume_parser', title: 'Resume Parser', desc: 'PDF text & URL extraction' },
-                  { key: 'embedding_agent', title: 'Embedding Agent', desc: 'Vector ingest (Qdrant)' },
+                  { key: 'embedding_agent', title: 'Embedding Agent', desc: 'Semantic indexing' },
                   { 
                     key: 'matching_agent', 
                     title: 'Matching Agent', 
@@ -459,7 +459,7 @@ export default function WorkflowsTab({
                               </div>
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2">
-                                  <span className="text-xs font-semibold text-foreground tracking-tight">GitHub MCP Protocol</span>
+                                  <span className="text-xs font-semibold text-foreground tracking-tight">GitHub Code Verification</span>
                                 </div>
                                 <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mt-0.5 truncate">
                                   <span className="font-medium text-foreground">@{selectedCandidate.github_username || 'candidate'}</span>
@@ -499,7 +499,7 @@ export default function WorkflowsTab({
                               </div>
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2">
-                                  <span className="text-xs font-semibold text-foreground tracking-tight">LeetCode MCP Protocol</span>
+                                  <span className="text-xs font-semibold text-foreground tracking-tight">LeetCode DSA Verification</span>
                                 </div>
                                 <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mt-0.5 truncate">
                                   <span className="font-medium text-foreground">@{selectedCandidate.leetcode_username || 'candidate'}</span>
@@ -685,7 +685,7 @@ export default function WorkflowsTab({
                 </div>
                 <div className="flex justify-between items-center py-2 border-b border-border/60">
                   <span className="text-muted-foreground">Persistence</span>
-                  <span className="font-medium bg-emerald-500/10 text-emerald-600 px-2 py-0.5 rounded">MongoDB</span>
+                  <span className="font-medium bg-emerald-500/10 text-emerald-600 px-2 py-0.5 rounded">PostgreSQL</span>
                 </div>
                 <div className="flex justify-between items-center py-2">
                   <span className="text-muted-foreground">Checkpoints</span>
